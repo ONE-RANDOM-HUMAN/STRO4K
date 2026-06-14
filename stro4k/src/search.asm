@@ -18,8 +18,8 @@ PIECE_VALUES:
     dd 146
     dd 439
     dd 439
-    dd 705
-    dd 1406
+    dd 706
+    dd 1408
     dd MAX_EVAL
 
 section .text

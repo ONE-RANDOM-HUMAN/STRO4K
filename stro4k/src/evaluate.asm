@@ -12,8 +12,8 @@ MATERIAL_EVAL:
     dw  115,  178
     dw  368,  488
     dw  414,  486
-    dw  556,  854
-    dw 1383, 1428
+    dw  559,  853
+    dw 1386, 1430
 
 ; For smaller size
 BISHOP_PAIR_EVAL:
@@ -32,10 +32,10 @@ MOBILITY_EVAL:
 MOBILITY_ATTACK_EVAL:
     db   49,    2
     db   76,   11
-    db   50,   33
-    db   -1,   -8
+    db   50,   32
+    db   -2,   -7
 
-    db   51,   89
+    db   51,   88
     db   49,   40
     db    3,    0
     db   19,   53
@@ -47,81 +47,84 @@ MOBILITY_ATTACK_EVAL:
 
     db   -7,   11
     db  -12,   28
-    db    3,   41
+    db    3,   40
     db    7,   23
 
 MOBILITY_ATTACK_PAWN_EVAL:
     db   -6,   27
-    db    3,   29
-    db    2,   34
+    db    4,   29
+    db    3,   34
     db    2,   14
 
 
 ; first two in each row and unblocked mg and eg
 ; second two are blocked mg and eg
 PASSED_PAWN_EVAL:
-    db  -11,   -4,  -14,    4
-    db  -17,    9,  -26,   10
+    db  -12,   -4,  -14,    5
+    db  -17,    9,  -27,   10
     db  -10,   41,  -21,   19
     db   21,   67,   17,   14
-    db   47,  107,   48,   25
-    db  102,  124,   16,   29
+    db   47,  108,   49,   26
+    db  102,  124,   16,   30
 
 
 ; first two in each row are doubled mg and eg
 ; second two are isolated mg and eg
 DOUBLED_ISOLATED_PAWN_EVAL:
-    db  -57,  -86,    5,    9
-    db  -33,  -51,  -14,  -14
-    db  -26,  -28,  -14,  -17
-    db  -37,  -16,  -30,  -24
-    db  -20,  -28,  -22,  -28
-    db  -34,  -37,  -24,   -9
-    db  -12,  -58,  -14,  -15
-    db  -34,  -80,  -26,   11
+    db  -57,  -86,    5,    8
+    db  -33,  -50,  -14,  -14
+    db  -26,  -28,  -13,  -17
+    db  -38,  -16,  -30,  -24
+    db  -22,  -27,  -22,  -29
+    db  -30,  -34,  -21,   -8
+    db    0,  -59,  -13,  -16
+    db  -36,  -79,  -21,    9
 
 
 ; first two in each row are open mg and eg
 ; second two semi-open mg and eg
 OPEN_FILE_EVAL:
-    db    1,  -10,    0,    7
+    db    0,  -10,   -1,    8
     db   -6,    3,   -6,   22
-    db   33,   -4,   21,  -10
-    db  -10,   18,    3,    5
-    db  -56,   -6,  -15,   10
+    db   34,   -4,   20,   -9
+    db  -10,   18,    3,    6
+    db  -55,   -6,  -13,   11
 
 ; 0-4 pawns, 4 is max possible
 PAWN_SHIELD_EVAL:
-    db  -32,  -23
-    db   -9,  -21
-    db    7,    6
-    db   24,   35
-    db   16,   48
+    db  -34,  -22
+    db  -33,   29
+    db   -6,  -19
+    db    3,   42
+    db    3,  -69
+    db  -15,    6
+    db   18,  -22
+    db   24,   37
 
 EVAL_WEIGHTS:
 PAWN_DEFENDED_EVAL:
-    db   15,    7
-    db    1,   10
-    db    1,   15
+    db   14,    7
+    db    1,    9
+    db    1,   14
     db    9,   17
     db   -4,   28
     db  -49,   38
 
 PAWN_ATTACKED_EVAL:
-    db    8,   31
-    db  -69,  -49
-    db  -52,  -78
-    db  -56,  -35
-    db  -57,   -8
+    db    8,   30
+    db  -70,  -49
+    db  -53,  -78
+    db  -55,  -36
+    db  -57,   -7
     ; db    0,    0
 
 RANK_PST:
     db    0,    0
     db  -11,   -7
-    db  -22,  -18
+    db  -21,  -17
     db    1,  -17
     db   18,   -6
-    db   48,   18
+    db   47,   18
     db   84,  119
     db    0,    0
 
@@ -131,78 +134,78 @@ RANK_PST:
     db  -14,   10
     db   18,   30
     db   38,   30
-    db   72,   15
-    db   62,   13
+    db   72,   14
+    db   63,   13
     db  -82,   31
 
 
     db  -10,   14
     db    7,   10
-    db   11,   12
+    db   11,   13
     db   12,   14
     db   11,   22
-    db   41,   17
+    db   42,   17
     db   -2,   22
-    db  -43,   35
+    db  -44,   35
 
 
-    db  -10,   15
-    db  -21,   21
+    db   -9,   15
+    db  -21,   22
     db  -17,   26
     db   -9,   39
     db   17,   42
-    db   49,   33
+    db   49,   32
     db   41,   37
     db   72,   30
 
 
-    db   18,    7
-    db   27,   10
-    db   13,   47
-    db    8,   79
+    db   18,    8
+    db   27,   11
+    db   13,   48
+    db    9,   79
     db   13,   98
-    db   43,   94
-    db   15,  107
-    db   61,   72
+    db   44,   94
+    db   16,  107
+    db   62,   72
 
 
-    db   15,  -60
+    db   14,  -60
     db   -2,  -19
     db  -39,    1
     db  -43,   25
-    db  -20,   47
-    db   33,   65
-    db   69,   52
-    db  104,    1
+    db  -19,   47
+    db   34,   65
+    db   70,   52
+    db  106,    1
 
 
 FILE_PST:
-    db  -21,    7
-    db   -2,   27
+    db  -22,    9
+    db   -2,   26
     db  -17,    8
     db    2,   -3
-    db    4,    7
-    db   27,   -1
-    db   17,   15
-    db    0,  -15
+    db    4,    8
+    db   29,   -5
+    db   14,   15
+    db    2,  -12
 
 
-    db   -9,    0
+    db   -9,    1
     db    2,   10
     db   -4,   19
     db   13,   27
-    db    8,   27
-    db    3,   15
+    db    7,   27
+    db    3,   14
     db   13,   19
     db    9,    5
 
 
-    db   12,    8
+    db   12,    9
     db   15,   12
     db    0,   19
     db    2,   22
     db    0,   22
-    db   -6,   23
+    db   -5,   23
     db   20,   13
     db   20,    6
 
@@ -212,29 +215,29 @@ FILE_PST:
     db    4,   38
     db   17,   30
     db   19,   22
-    db    0,   32
-    db    7,   25
-    db    6,   13
+    db   -1,   33
+    db    7,   26
+    db    7,   12
 
 
     db   16,   29
-    db   16,   46
-    db   13,   63
-    db    9,   77
-    db   11,   77
-    db   19,   77
-    db   40,   56
+    db   16,   47
+    db   14,   64
+    db    9,   78
+    db   11,   78
+    db   19,   78
+    db   40,   57
     db   54,   51
 
 
     db   44,  -39
-    db   38,   -2
-    db    0,   16
-    db  -67,   31
-    db  -14,   10
-    db  -62,   22
-    db   24,  -11
-    db   22,  -39
+    db   37,   -2
+    db   -2,   16
+    db  -68,   31
+    db  -15,   11
+    db  -60,   22
+    db   25,  -12
+    db   23,  -38
 
 
 section .text
@@ -318,27 +321,36 @@ evaluate:
     add edi, eax
     push rdi
 
-    mov rax, qword [r10] ; pawns
+    mov rcx, qword [r10] ; pawns
     mov rdx, qword [r10 + 40] ; king
 
     cmp r11, r10
     ja .pawn_shield_white
 
-    bswap rax
+    bswap rcx
     bswap rdx
 .pawn_shield_white:
-    mov ecx, 0707h
-    test edx, ecx
-    jnz .pawn_shield
+    shr ecx, 8
+    or cl, ch
 
-    shl ecx, 5 ; 0E0E0h
-    test edx, ecx
+    test edx, 0707h
+    jz .no_queenside_pawn_shield
+
+    ; 4 bit look-up table to reverse bits
+    shl ecx, 2
+    mov eax, 73516240h
+    shr eax, cl
+    jmp .queenside_pawn_shield
+
+.no_queenside_pawn_shield:
+    test edx, 0E0E0h
     jz .no_pawn_shield
-.pawn_shield:
-    shl ecx, 8
-    and eax, ecx
-    popcnt eax, eax
 
+    shr ecx, 5
+    xchg eax, ecx
+.queenside_pawn_shield:
+.kingside_pawn_shield:
+    and eax, 111b
     vpmovsxbw xmm1, qword [rbp + PAWN_SHIELD_EVAL - EVAL_WEIGHTS + 2 * rax]
 %ifdef AVX512
     vpbroadcastw xmm2, edi
