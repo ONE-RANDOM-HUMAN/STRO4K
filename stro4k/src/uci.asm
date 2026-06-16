@@ -14,16 +14,17 @@ read:
     xor eax, eax ; read syscall
     push rax ; buf
 
+    xor edi, edi ; stdin
+
     push rsp
     pop rsi ; pointer
-
-    xor edi, edi ; stdin
 
     syscall
 
     pop rax
     ret
 
+; returns the written string in rax
 write8:
     push rdx
 
@@ -31,11 +32,11 @@ write8:
     pop rax ; syscall 1
     mov edi, eax ; stdout fd
 
-    push rsp
-    pop rsi
-
     push 8
     pop rdx
+
+    push rsp
+    pop rsi
 
     syscall
 
@@ -45,11 +46,9 @@ write8:
 
 
 _start:
-    ; wait for uci
+    ; wait the 'u' in uci. The 'ci\n' will be read later
 .uci_read_loop:
     call read1
-    cmp al, `\n`
-    jne .uci_read_loop
 
     ; write uciok
     mov rdx, `uciok  \n`
@@ -67,7 +66,12 @@ _start:
     pop rcx
     rep movsb
 
+.read_until_newline:
+    call read1
+    cmp al, `\n`
+    jne .read_until_newline
 .uci_loop_head:
+
     call read1
     cmp al, 'i'
     ja .not_isready_or_go
@@ -76,27 +80,14 @@ _start:
     ; isready
     mov rdx, `readyok\n`
     call write8
-.isready_ucinewgame_read_loop:
-    call read1
-    cmp al, `\n`
-    jne .isready_ucinewgame_read_loop
-
-    jmp .uci_loop_head
+    ; write8 returns the string in rax, so al = 'r', which is > 'q'
+    ; jmp .read_until_newline
 .not_isready_or_go:
     cmp al, 'q'
     jb .position
-    ja .isready_ucinewgame_read_loop ; ucinewgame
+    ja .read_until_newline ; ucinewgame
 
-    ; quit
-
-    ; registers set up for read
-    ; consume the 'uit' so that it doesn't get sent to bash
-.quit_read_loop:
-    call read1
-    cmp al, `\n`
-    jne .quit_read_loop
-    
-    ; exit
+    ; quit - the 'uit' will be not be read
 .exit:
     push EXIT_SYSCALL
     pop rax
@@ -119,47 +110,30 @@ _start:
 
 
     ; find 'w/btime', 'w/binc'
-.go_find_time_head_1:
+    mov bh, 5
+.go_find_time_head:
     call read1
     cmp al, bl
-    jne .go_find_time_head_1
+    jne .go_find_time_head
 
-    times 5 call read1
+    ; rdx = 1 from read1
+    mov dl, bh
+    call read
 
     xor ebp, ebp
-.go_read_number_loop_head_1:
+.go_read_number_loop_head:
     call read1
     cmp al, ' ' ; check for space or new line
-    jbe .go_read_number_end_1
+    jbe .go_read_number_end
 
     imul ebp, ebp, 10
     lea ebp, [rbp + rax - '0']
-    jmp .go_read_number_loop_head_1
-.go_read_number_end_1:
+    jmp .go_read_number_loop_head
+.go_read_number_end:
     push rbp
+    dec bh
+    jpo .go_find_time_head
 
-.go_find_time_head_2:
-    call read1
-    cmp al, bl
-    jne .go_find_time_head_2
-
-    times 4 call read1
-
-    xor ebp, ebp
-.go_read_number_loop_head_2:
-    call read1
-    cmp al, ' ' ; check for space or new line
-    jbe .go_read_number_end_2
-
-    imul ebp, ebp, 10
-    lea ebp, [rbp + rax - '0']
-    jmp .go_read_number_loop_head_2
-.go_read_number_end_2:
-    push rbp
-
-    ; read until end of line
-    ; cmp al, `\n` ; might have been read when parsing inc
-    ; je .go_finish_read
     jmp .go_read_until_newline_start
 .go_read_until_newline_head:
     call read1
@@ -167,9 +141,8 @@ _start:
     cmp al, `\n`
     jne .go_read_until_newline_head
 
-.go_finish_read:
     mov dword [RUNNING_WORKER_THREADS], 8000_0000h | (NUM_THREADS - 1)
-    mov qword [SEARCH_RESULT], 0
+    and qword [SEARCH_RESULT], 0
 
 %if NUM_THREADS > 1
     ; create threads
@@ -187,7 +160,6 @@ _start:
     mov qword [rbx], rdi
     push 116
     pop rcx
-    ; mov cl, 128
     rep movsb ; copy the current position
 
     ; clone the thread
@@ -211,7 +183,7 @@ _start:
     call root_search
 
     lock dec dword [rbx + RUNNING_WORKER_THREADS - SEARCH_RESULT]
-    jmp _start.exit
+    jmp .exit
 .no_thread_search:
     
     add rbx, THREAD_STACK_SIZE
@@ -248,35 +220,32 @@ _start:
     pdep eax, ecx, eax
     add eax, "a1a1"
 
-    push ' '
-    mov dword [rsp + 1], eax ; add move
+    shl rax, 8
+    mov al, ' '
+    push rax
     test ch, PROMO_FLAG << 4
 
-    mov dl, ' '
     jz .print_move_no_promo
-    mov edx, "nbrq"
+    mov eax, "nbrq"
     shr ecx, 9
 
     and cl, 11000b
-    shr edx, cl
+    shr eax, cl
 .print_move_no_promo:
-    mov byte [rsp + 5], dl
+    mov byte [rsp + 5], al
     mov word [rsp + 6], ` \n`
     pop rdx
     call write8
-
     jmp .uci_loop_head
 
 .position:
     ; read 16 bytes
     ; 'osition startpos'
-    ; push 8
-    ; pop rdx
-
-    times 16 call read1
+    mov dl, 8 ; dl is 1 from read1
+    times 2 call read
+    ; times 16 call read1
 
     ; rbx - game
-    ; mov rbx, rsp
     push rsp
     pop rbx
 
@@ -290,12 +259,13 @@ _start:
     je .uci_loop_head
 
     ; read 'moves '
-    times 6 call read1
+    mov dl, 6 ; edx is 1 from read1
+    call read
+    ; times 6 call read1
 
     sub rsp, 1024 + 128 ; allocate memory for moves
 .position_make_moves:
-    push 4 ; read the move
-    pop rdx
+    mov dl, 4 ; edx is 6 from read or 1 from read1
     call read
 
     sub eax, 'a1a1' ; little endian, so the 'a' of the origin comes first

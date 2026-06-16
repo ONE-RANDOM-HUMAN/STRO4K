@@ -219,7 +219,7 @@ board_get_move_pieces:
 .end_1:
     xor r8, 48
     ror edx, 6
-    mov eax, ecx
+    xchg eax, ecx
 
     mov ecx, 5
 .loop_head_2:
@@ -230,7 +230,7 @@ board_get_move_pieces:
     jns .loop_head_2
 .end_2:
     xor r8, 48
-    rol edx, 6
+    ror edx, 32 - 6
     ret
     
 

@@ -366,10 +366,9 @@ evaluate:
 .side_pieces_head:
     mov r12, qword [r10 + 8 * rcx]
 .piece_type_head:
-    ; ebx - piece index
-    tzcnt rbx, r12
-    jc .piece_type_end
-    btr r12, rbx
+    blsi r8, r12
+    jz .piece_type_end
+    xor r12, r8
 
     ; Material
     ; It does not matter if a random value is added for
@@ -377,16 +376,18 @@ evaluate:
     vpaddw xmm0, xmm0, oword [rbp + MATERIAL_EVAL - EVAL_WEIGHTS + 4 * rcx]
 
     ; pawn defended
-    bt r13, rbx
-    jnc .not_pawn_defended
+    ; bt r13, rbx
+    test r13, r8
+    jz .not_pawn_defended
 
     vpmovsxbw xmm1, qword [rbp + PAWN_DEFENDED_EVAL - EVAL_WEIGHTS + 2 * rcx]
     vpaddw xmm0, xmm0, xmm1
 .not_pawn_defended:
 
     ; pawn attacked
-    bt r14, rbx
-    jnc .not_pawn_attacked
+    ; bt r14, rbx
+    test r14, r8
+    jz .not_pawn_attacked
 
     vpmovsxbw xmm1, qword [rbp + PAWN_ATTACKED_EVAL - EVAL_WEIGHTS + 2 * rcx]
     vpaddw xmm0, xmm0, xmm1
@@ -404,9 +405,6 @@ evaluate:
 
     ; r8 - piece
     ; r9 - occ
-    xor r8d, r8d
-    bts r8, rbx
-
     call rax
 
     ; exclude enemy pawn attacks
@@ -422,15 +420,6 @@ evaluate:
     vpbroadcastw xmm2, xmm2
 %endif
     vpmullw xmm2, xmm1, xmm2
-
-    ; Alternatively with multiplication in GPRs
-    ; EG << 16 + MG
-    ; movsx edx, word [rbp + MOBILITY_EVAL - EVAL_WEIGHTS + 2 * rcx - 2]
-    ; shl edx, 8
-    ; xchg dl, dh
-    ;
-    ; imul edx, eax
-    ; vmovd xmm1, edx
     vpaddw xmm0, xmm0, xmm2
 
     ; mobility attacks
@@ -464,6 +453,10 @@ evaluate:
 
     ; edx - file index
     ; eax - rank index
+
+    ; ebx - piece index
+    tzcnt rbx, r8
+
     mov edx, ebx
     xor eax, ebx
     shr eax, 3
