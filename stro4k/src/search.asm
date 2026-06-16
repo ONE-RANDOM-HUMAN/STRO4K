@@ -4,9 +4,9 @@ BOUND_LOWER equ 01b
 BOUND_UPPER equ 10b
 BOUND_EXACT equ 11b
 
-F_PRUNE_MARGIN equ 83
-STATIC_NULL_MOVE_MARGIN equ 76
-SEE_PRUNE_MARGIN equ -65
+F_PRUNE_MARGIN equ 82
+STATIC_NULL_MOVE_MARGIN equ 71
+SEE_PRUNE_MARGIN equ -69
 
 CORR_HIST_SCALE_SHIFT equ 9
 CORR_HIST_SCALE equ 1 << CORR_HIST_SCALE_SHIFT
@@ -796,12 +796,12 @@ alpha_beta:
     ; call alpha beta
     ; ecx - reduced depth
     mov ecx, dword [rbp + 8]
-    imul esi, ecx, 46
-    lea esi, [rsi + 2 * rax + 557 + 256] ; + 256 since formula is depth - r - 1
+    imul esi, ecx, 49
+    lea esi, [rsi + 2 * rax + 818 + 256] ; + 256 since formula is depth - r - 1
 
     test byte [rbp - 128 + ABLocals.flags], IMPROVING_FLAG
     jz .nmp_not_improving
-    sub esi, 70
+    sub esi, 56
 
 .nmp_not_improving:
     sar esi, 8
@@ -886,16 +886,11 @@ alpha_beta:
     jnz .no_fprune_no_lmp
 
     imul eax, eax
-    lea esi, [rax + 4 * rax + 70 - 2]
-    lea eax, [8 * rax + 2]
-    ; add esi, eax
+    lea esi, [rax + rax * 8 + 3]
+    lea eax, [rsi + 4 * rax + 73 - 3]
 
     test byte [rbp - 128 + ABLocals.flags], IMPROVING_FLAG
-    ; cmovnz eax, esi
-
-    jz .lmp_not_improving
-    add eax, esi
-.lmp_not_improving:
+    cmovz eax, esi
 
     sar eax, 4
     jnz .lmp_no_clamp
@@ -1240,15 +1235,15 @@ alpha_beta:
     jnge .no_lmr_reduction
 
     ; calculate lmr depth
-    ; 136 + depth * 14 + i * 36
-    imul eax, edx, 14
-    imul ecx, r15d, 36
-    lea eax, [rax + rcx + 136]
+    ; 140 + depth * 16 + i * 38
+    imul eax, edx, 16
+    imul ecx, r15d, 38
+    lea eax, [rax + rcx + 140]
 
     ; decrease reduction if improving
     test byte [rbp - 128 + ABLocals.flags], IMPROVING_FLAG
     jz .lmr_not_improving
-    sub eax, 169
+    sub eax, 205
 .lmr_not_improving:
     ; divide by 256
     sar eax, 8
