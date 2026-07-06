@@ -196,13 +196,13 @@ _start:
 
     mov rbx, rsp
 
-    imul rcx, rsi, 85387
-    imul rax, rdx, 574673
+    imul rcx, rsi, 89136
+    imul rax, rdx, 574008
     add rcx, rax
     mov qword [rbx + Search.max_search_time], rcx
 
-    imul rcx, rsi, 31796
-    imul rax, rdx, 8946
+    imul rcx, rsi, 34882
+    imul rax, rdx, 10483
     add rcx, rax
     mov qword [rbx + Search.min_search_time], rcx
 
