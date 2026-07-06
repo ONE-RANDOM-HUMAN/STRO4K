@@ -18,8 +18,8 @@ PIECE_VALUES:
     dd 146
     dd 439
     dd 439
-    dd 705
-    dd 1406
+    dd 706
+    dd 1408
     dd MAX_EVAL
 
 section .text
@@ -752,10 +752,10 @@ alpha_beta:
 .no_tt_probe:
 
     ; reset future killers
-    mov dword [r13 + PlyData_size + PlyData.kt], 0
+    and dword [r13 + PlyData_size + PlyData.kt], 0
 
     ; reset future conthist
-    mov dword [r13 + Search.conthist_stack - Search.ply_data + 2 * 8], 0
+    and dword [r13 + Search.conthist_stack - Search.ply_data + 2 * 8], 0
 
     ; Null move pruning
     ; check depth
@@ -782,11 +782,8 @@ alpha_beta:
     imul edx, ecx, STATIC_NULL_MOVE_MARGIN
 
     cmp eax, edx
-    ; cmovge eax, dword [rbp + 32] ; beta - need to preserve eax if not pruned
-    ; jge .end
-    jnge .no_static_nmp
-    mov eax, dword [rbp + 32] ; beta - need to preserve eax if not pruned
-    jmp .end
+    cmovge eax, dword [rbp + 32] ; beta - need to preserve eax if not pruned
+    jge .end
 .no_static_nmp:
     ; check depth
     cmp ecx, 3
@@ -951,7 +948,6 @@ alpha_beta:
     jge .end
 
     ; check alpha
-    ; mov dl, BOUND_EXACT
     mov byte [rbp - 128 + ABLocals.bound], BOUND_EXACT
     cmp eax, dword [rbp + 24]
     jg .initial_eval_alpha_raise
@@ -1014,7 +1010,6 @@ alpha_beta:
     mov edi, dword [r8 + 2 * rsi]
     add edi, dword [r9 + 2 * rsi]
     add edi, dword [r10 + 2 * rsi]
-; .conthist_null:
 
     ; killers
     mov esi, 07FFFh
@@ -1035,7 +1030,6 @@ alpha_beta:
     inc ecx
     cmp ecx, r14d
     jne .history_score_head
-; .history_score_end:
 
 .main_search_no_order_moves:
 
@@ -1045,24 +1039,27 @@ alpha_beta:
     mov edi, r15d
     mov esi, edi
 .find_highest_score_head:
-    mov eax, dword [rsp + 4 * rdi + MovePlus.score]
-    cmp ax, word [rsp + 4 * rsi + MovePlus.score]
-    cmovg esi, edi
+    mov eax, dword [rsp + 4 * rsi + MovePlus.score]
+    cmp ax, word [rsp + 4 * rdi + MovePlus.score]
+    cmovg edi, esi
 
-    inc edi
-    cmp edi, r14d
+    inc esi
+    cmp esi, r14d
     jne .find_highest_score_head
 .find_highest_score_end:
     ; swap with the next move in the sequence
-    mov edi, dword [rsp + 4 * rsi]
+    mov esi, dword [rsp + 4 * rdi]
     mov ecx, dword [rsp + 4 * r15]
-    mov dword [rsp + 4 * rsi], ecx
-    mov dword [rsp + 4 * r15], edi
+    mov dword [rsp + 4 * rdi], ecx
+    mov dword [rsp + 4 * r15], esi
 
-    movzx r12d, di
+    movzx r12d, si
 
     cmp dword [rbp + 8], 7
     jnle .not_quiescence_no_see
+
+    test byte [rbp - 128 + ABLocals.flags], IS_CHECK_FLAG | PV_NODE_FLAG
+    jnz .no_see_pruning
 
     ; SEE pruning
     push r15 ; beta
@@ -1115,6 +1112,7 @@ alpha_beta:
     mov rdi, qword [rsp]
     call board_area_attacked_by
     jz .see_fail_high
+    xchg r14d, r15d
 
     blsi rax, rax
 
@@ -1124,12 +1122,12 @@ alpha_beta:
     add r13d, dword [r11 + 4 * rdi]
 
     ; check
-    cmp r13d, r14d
+    cmp r13d, r15d
     jle .see_fail_low
 
     ; update beta
-    cmp r13d, r15d
-    cmovle r15d, r13d
+    cmp r13d, r14d
+    cmovle r14d, r13d
 
 
 
@@ -1138,6 +1136,7 @@ alpha_beta:
     mov rdi, qword [rsp]
     call board_area_attacked_by
     jz .see_fail_low
+    xchg r14d, r15d
 
     blsi rax, rax
 
@@ -1156,27 +1155,22 @@ alpha_beta:
 
     jmp .see_loop_head
 .see_fail_high:
-    mov r14d, r15d
 .see_fail_low:
-    pop rdi
-    mov edi, r14d
+    pop rax
+    mov edx, r15d
 
     pop r13
     pop r14
     pop r15
     add qword [rbx], -128
 
-    test byte [rbp - 128 + ABLocals.flags], IS_CHECK_FLAG | PV_NODE_FLAG
-    jnz .no_see_pruning
-
-    test edi, edi
+    test edx, edx
     jns .no_see_pruning
 
     imul eax, dword [rbp + 8], SEE_PRUNE_MARGIN
-    cmp edi, eax
-    jl .main_search_tail
+    cmp eax, edx
+    jg .main_search_tail
 .no_see_pruning:
-
 
     ; DEBUG: check that the move is noisy in qsearch
 %ifdef DEBUG
@@ -1349,6 +1343,8 @@ alpha_beta:
     mov r10, r8
     add r10, qword [r13 + Search.conthist_stack - Search.ply_data + 8]
 
+    ; xor edx, edx
+    ;
     ; beta cutoff for history
     ; eax - depth
     mov eax, dword [rbp + 8]
@@ -1358,6 +1354,7 @@ alpha_beta:
     cmp eax, ecx
     cmovg eax, ecx
 
+.decrease_all_histories_head:
     ; decrease history of searched quiet moves
     mov edi, dword [rbp - 128 + ABLocals.first_quiet]
 .decrease_history_head:
@@ -1368,12 +1365,12 @@ alpha_beta:
     mov esi, dword [rsp + 4 * rdi]
     and esi, 0FFFh
 
-    movsx ecx, word [r8 + 2 * rsi]
-    imul ecx, eax
-    sar ecx, 11
-    add ecx, eax
+    movsx edx, word [r8 + 2 * rsi]
+    imul edx, eax
+    sar edx, 11
+    add edx, eax
 
-    sub word [r8 + 2 * rsi], cx
+    sub word [r8 + 2 * rsi], dx
     inc edi
     jmp .decrease_history_head
 .decrease_history_end:
@@ -1382,80 +1379,17 @@ alpha_beta:
     mov esi, r12d
     and esi, 0FFFh
 
-    movsx ecx, word [r8 + 2 * rsi]
-    imul ecx, eax
-    sar ecx, 11
-    sub ecx, eax ; using negative increase improves compression
+    movsx edx, word [r8 + 2 * rsi]
+    imul edx, eax
+    sar edx, 11
+    sub edx, eax ; using negative increase improves compression
 
-    sub word [r8 + 2 * rsi], cx
+    sub word [r8 + 2 * rsi], dx
 
-    ; update conthist
     mov r8, r9
-
-    ; decrease history of searched quiet moves
-    mov edi, dword [rbp - 128 + ABLocals.first_quiet]
-.decrease_conthist1_head:
-    cmp edi, r15d
-    jae .decrease_conthist1_end
-
-    ; get index
-    mov esi, dword [rsp + 4 * rdi]
-    and esi, 0FFFh
-
-    movsx ecx, word [r8 + 2 * rsi]
-    imul ecx, eax
-    sar ecx, 11
-    add ecx, eax
-
-    sub word [r8 + 2 * rsi], cx
-    inc edi
-    jmp .decrease_conthist1_head
-.decrease_conthist1_end:
-    ; increase history of move causing cutoff
-
-    mov esi, r12d
-    and esi, 0FFFh
-
-    movsx ecx, word [r8 + 2 * rsi]
-    imul ecx, eax
-    sar ecx, 11
-    sub ecx, eax ; using negative increase improves compression
-
-    sub word [r8 + 2 * rsi], cx
-
-    mov r8, r10
-
-    ; decrease history of searched quiet moves
-    mov edi, dword [rbp - 128 + ABLocals.first_quiet]
-.decrease_conthist2_head:
-    cmp edi, r15d
-    jae .decrease_conthist2_end
-
-    ; get index
-    mov esi, dword [rsp + 4 * rdi]
-    and esi, 0FFFh
-
-    movsx ecx, word [r8 + 2 * rsi]
-    imul ecx, eax
-    sar ecx, 11
-    add ecx, eax
-
-    sub word [r8 + 2 * rsi], cx
-    inc edi
-    jmp .decrease_conthist2_head
-.decrease_conthist2_end:
-    ; increase history of move causing cutoff
-
-    mov esi, r12d
-    and esi, 0FFFh
-
-    movsx ecx, word [r8 + 2 * rsi]
-    imul ecx, eax
-    sar ecx, 11
-    sub ecx, eax ; using negative increase improves compression
-
-    sub word [r8 + 2 * rsi], cx
-; .beta_cutoff_noisy:
+    mov r9, r10
+    inc ecx ; ecx inially contains 2048, so lowest byte is 0
+    jpo .decrease_all_histories_head
     jmp .main_search_end
 .no_beta_cutoff:
 .no_new_best_move:
@@ -1542,7 +1476,8 @@ alpha_beta:
 
     push rax
     lea rsi, qword [rbp - 128 + ABLocals.corrhist_start]
-%rep 7
+    mov r8d, 7
+.update_corrhist_head:
     lodsq
 
     ; entry * (weight - CORR_HIST_SCALE)
@@ -1554,7 +1489,8 @@ alpha_beta:
     sub edx, ecx
     neg edx
     mov dword [rax], edx
-%endrep
+    dec r8d
+    jnz .update_corrhist_head
     pop rax
 .no_update_corrhist:
 

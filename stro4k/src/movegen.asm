@@ -52,8 +52,6 @@ gen_moves:
     stosd
 
     jmp .serialise_head
-; .serialise_end:
-;     jmp .gen_piece_head
 
 .gen_piece_end:
     sub rcx, 2
@@ -162,7 +160,6 @@ gen_moves:
     test bl, 10h
     jz .pawn_serialise_no_double_pawn_push
     or ah, DOUBLE_PAWN_PUSH_FLAG << 4
-    ; or ah, bl
 .pawn_serialise_no_double_pawn_push:
 
     ; promo
