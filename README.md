@@ -20,6 +20,8 @@ STRO4K 4.0 is available in the `version_4.0` branch. It has does not support res
 
 STRO4K 5.0 is available in the `version_5.0` branch. It has does not support resetting the engine state, and does not display evaluation.
 
+STRO4K 6.0 is available in the `version_6.0` branch. It has the same features and limitations as version 5.0.
+
 ## Building
 STRO4K has only been tested to build on Linux systems. Building STRO4K requires `nasm`, `xz` and [`sstrip`](https://github.com/aunali1/super-strip). A script is provided which attempts to download `sstrip` and build STRO4K.
 
