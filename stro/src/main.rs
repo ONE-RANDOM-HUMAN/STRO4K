@@ -1,3 +1,5 @@
+use stro::position::Color;
+
 fn main() {
     use std::io;
     unsafe {
@@ -56,7 +58,7 @@ fn uci_loop() {
     use std::io;
 
     use stro::movegen::{MoveBuf, gen_moves};
-    use stro::position::{Board, Color};
+    use stro::position::Board;
     use stro::search::threads::SearchThreads;
 
     let mut search = SearchThreads::new(1);
@@ -94,14 +96,14 @@ fn uci_loop() {
                 let moves = gen_moves(search.game().position(), &mut buffer);
 
                 unsafe {
+                    let mov = moves
+                        .iter()
+                        .map(|x| x.mov)
+                        .find(|x| x.to_string(search.game().position().side_to_move()) == mov)
+                        .unwrap();
+
                     assert!(
-                        search.make_move(
-                            moves
-                                .iter()
-                                .map(|x| x.mov)
-                                .find(|x| x.to_string() == mov)
-                                .unwrap()
-                        ),
+                        search.make_move(mov),
                         "illegal move"
                     );
                 }

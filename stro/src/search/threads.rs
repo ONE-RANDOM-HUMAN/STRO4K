@@ -207,7 +207,7 @@ impl SearchThreads {
             );
         }
 
-        println!("bestmove {best_move}");
+        println!("bestmove {}", best_move.to_string(self.main_thread.search.game().position().side_to_move()));
     }
 }
 
