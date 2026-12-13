@@ -2,10 +2,20 @@ fn main() {
     if std::env::var("CARGO_FEATURE_ASM").is_ok() {
         let out_dir = std::env::var("OUT_DIR").unwrap();
 
-        // We assume that we are not running on KNL/KNM, so we always have AVX-512 VL/DQ/BW
-        let avx512 = std::env::var("CARGO_CFG_TARGET_FEATURE")
-            .unwrap()
-            .contains("avx512");
+        const REQUIRED_AVX512_FEATURES: [&str; 6] = [
+            "avx512f",
+            "avx512bw",
+            "avx512dq",
+            "avx512vl",
+            "avx512vpopcntdq",
+            "vaes",
+        ];
+
+        let features = std::env::var("CARGO_CFG_TARGET_FEATURE").unwrap();
+        let avx512 = REQUIRED_AVX512_FEATURES
+            .into_iter()
+            .all(|x| features.contains(x));
+
         let avx512: &[_] = if avx512 { &["-d", "AVX512"] } else { &[] };
 
         let status = std::process::Command::new("nasm")
