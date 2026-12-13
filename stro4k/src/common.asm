@@ -1,4 +1,5 @@
-%ifdef EXPORT_SYSV
+%if %isdef(EXPORT_SYSV) || !%isdef(AVX512)
+; without AVX-512, some jumps are too big with absolute addressing
 default rel
 %else
 default abs
