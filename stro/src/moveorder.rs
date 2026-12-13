@@ -1,4 +1,4 @@
-use crate::position::{Board, Move, MovePlus};
+use crate::position::{Board, Move, MovePlus, SideToMove};
 
 #[repr(transparent)]
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Default, Debug)]
@@ -83,11 +83,11 @@ pub fn order_noisy_moves(position: &Board, moves: &mut [MovePlus]) -> usize {
 
         if mov.flags().is_capture() {
             let victim = position
-                .get_piece(mov.dest(), position.side_to_move().other())
+                .get_piece(mov.dest(), SideToMove::Other)
                 .map_or(-1, |x| x as i16);
 
             let attacker = position
-                .get_piece(mov.origin(), position.side_to_move())
+                .get_piece(mov.origin(), SideToMove::Side)
                 .unwrap() as i16;
 
             *score |= ((victim + 1) << 3) - attacker;

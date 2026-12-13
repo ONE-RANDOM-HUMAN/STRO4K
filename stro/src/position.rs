@@ -55,9 +55,9 @@ impl Board {
         padding: 0,
     };
 
-    pub fn get_piece(&self, sq: Square, color: Color) -> Option<Piece> {
+    pub fn get_piece(&self, sq: Square, side_to_move: SideToMove) -> Option<Piece> {
         for i in 0..6 {
-            if sq.intersects(self.pieces[color as usize][i]) {
+            if sq.intersects(self.pieces[side_to_move as usize][i]) {
                 return Piece::from_index(i as u8);
             }
         }
@@ -69,8 +69,8 @@ impl Board {
     /// indicating if the move was legal
     #[must_use]
     pub fn make_move(&mut self, mov: Move) -> bool {
-        let piece = self.get_piece(mov.origin(), self.side_to_move).unwrap();
-        let pieces = &mut self.pieces[self.side_to_move as usize];
+        let piece = self.get_piece(mov.origin(), SideToMove::Side).unwrap();
+        let pieces = &mut self.pieces[0];
 
         // move the piece
         pieces[piece as usize] ^= mov.origin().as_mask();
@@ -78,7 +78,11 @@ impl Board {
         let dest_piece = mov.flags().promo_piece().unwrap_or(piece);
         pieces[dest_piece as usize] ^= mov.dest().as_mask();
 
-        self.move_index = dest_piece as u32 * 64 + mov.dest() as u32;
+        self.move_index = if self.side_to_move == Color::White {
+            dest_piece as u32 * 64 + mov.dest() as u32
+        } else {
+            dest_piece as u32 * 64 + mov.dest().flip_vertical() as u32
+        };
 
         // captures
         if mov.flags().is_capture() {
@@ -86,34 +90,26 @@ impl Board {
                 // rank of origin, file of destination
                 let captured_index =
                     (mov.origin() as u8 & 0b111000) | (mov.dest() as u8 & 0b000111);
-                self.pieces[self.side_to_move.other() as usize][0] ^= 1 << captured_index;
+                self.pieces[1][0] ^= 1 << captured_index;
             } else {
                 let dest_piece = self
-                    .get_piece(mov.dest(), self.side_to_move.other())
+                    .get_piece(mov.dest(), SideToMove::Other)
                     .unwrap();
-                self.pieces[self.side_to_move.other() as usize][dest_piece as usize] ^=
-                    mov.dest().as_mask();
+                self.pieces[1][dest_piece as usize] ^= mov.dest().as_mask();
             }
         }
 
-        let pieces = &mut self.pieces[self.side_to_move as usize];
+        let pieces = &mut self.pieces[0];
         let mut king_area = pieces[Piece::King as usize];
         if piece == Piece::King {
-            // remove castling rights and set shift
-            let shift = if self.side_to_move == Color::White {
-                self.castling &= 0b1100;
-                0
-            } else {
-                self.castling &= 0b0011;
-                56
-            };
+            self.castling &= 0b1100;
 
             if mov.flags() == MoveFlags::QUEENSIDE_CASTLE {
-                pieces[Piece::Rook as usize] ^= 0b0000_1001 << shift;
-                king_area = 0b0001_1100 << shift;
+                pieces[Piece::Rook as usize] ^= 0b0000_1001;
+                king_area = 0b0001_1100;
             } else if mov.flags() == MoveFlags::KINGSIDE_CASTLE {
-                pieces[Piece::Rook as usize] ^= 0b1010_0000 << shift;
-                king_area = 0b0111_0000 << shift;
+                pieces[Piece::Rook as usize] ^= 0b1010_0000;
+                king_area = 0b0111_0000;
             }
         }
 
@@ -150,9 +146,11 @@ impl Board {
             self.castling &= 0b0111;
         }
 
+        self.flip_board();
+
         // ep target halfway between origin and dest
         self.ep = if mov.flags() == MoveFlags::DOUBLE_PAWN_PUSH {
-            (mov.origin() as u8 + mov.dest() as u8) / 2
+            mov.origin() as u8 + 32 // This is correct after flipping
         } else {
             64
         };
@@ -164,9 +162,6 @@ impl Board {
             self.fifty_moves + 1
         };
 
-        // set side to move
-        self.side_to_move = self.side_to_move.other();
-
         true
     }
 
@@ -175,7 +170,7 @@ impl Board {
     pub unsafe fn make_null_move(&mut self) {
         self.ep = 64;
         self.fifty_moves += 1;
-        self.side_to_move = self.side_to_move.other();
+        self.flip_board();
     }
 
     pub fn white(&self) -> u64 {
@@ -215,7 +210,7 @@ impl Board {
     }
 
     pub fn is_check(&self) -> bool {
-        self.is_area_attacked(self.pieces[self.side_to_move as usize][5])
+        self.is_area_attacked(self.pieces[0][5])
     }
 
     pub fn from_fen(fen: &str) -> Option<Self> {
@@ -285,9 +280,9 @@ impl Board {
             position.colors[1] |= position.pieces[1][i];
         }
 
-        position.side_to_move = match parts.next()?.as_bytes() {
-            b"w" => Color::White,
-            b"b" => Color::Black,
+        let flip = match parts.next()?.as_bytes() {
+            b"w" => false,
+            b"b" => true,
             _ => return None,
         };
 
@@ -325,6 +320,15 @@ impl Board {
 
         // Ignore full moves
 
+        // flip if black
+        if flip {
+            if position.ep != 64 {
+                position.ep ^= 0b111000;
+            }
+
+            position.flip_board();
+        }
+
         Some(position)
     }
 
@@ -359,7 +363,7 @@ impl Board {
         }
     }
 
-    pub fn non_pawn_hash(&self, side: Color) -> u64 {
+    pub fn non_pawn_hash(&self, side: SideToMove) -> u64 {
         // SAFETY: aes-ni and 64 bit required for build
         unsafe {
             use std::arch::x86_64::*;
@@ -383,10 +387,10 @@ impl Board {
 
     pub fn minor_piece_hash(&self) -> u64 {
         unsafe {
-            let white = _mm_set_epi64x(self.pieces[0][2] as _, self.pieces[0][1] as _);
-            let black = _mm_set_epi64x(self.pieces[1][2] as _, self.pieces[1][1] as _);
+            let side = _mm_set_epi64x(self.pieces[0][2] as _, self.pieces[0][1] as _);
+            let other = _mm_set_epi64x(self.pieces[1][2] as _, self.pieces[1][1] as _);
 
-            let mut value = _mm_aesenc_si128(white, black);
+            let mut value = _mm_aesenc_si128(side, other);
             value = _mm_aesenc_si128(value, value);
             value = _mm_aesenc_si128(value, value);
 
@@ -429,21 +433,89 @@ impl Board {
     }
 
     pub fn area_attacked_by(&self, area: Bitboard) -> Option<(Piece, Bitboard)> {
-        let enemy = self.pieces[self.side_to_move.other() as usize];
-
         // Use xor to match asm implementation
-        let occ = self.colors[0] ^ self.colors[1];
+        let attacks = (((area << 9) & !consts::A_FILE) | ((area & !consts::A_FILE) << 7)) & self.pieces[1][0];
 
-        let attacks = if self.side_to_move == Color::White {
-            ((area << 9) & !consts::A_FILE) | ((area & !consts::A_FILE) << 7)
-        } else {
-            ((area >> 7) & !consts::A_FILE) | ((area & !consts::A_FILE) >> 9)
-        };
-
-        let attacks = attacks & enemy[0];
         if attacks != 0 {
             return Some((Piece::Pawn, attacks));
         }
+
+        self.area_attacked_by_non_pawns(area, &self.pieces[1])
+    }
+
+    #[must_use]
+    pub fn see(mut self, mov: Move) -> i32 {
+        let mut eval = 0;
+
+        // Remove the captured piece
+        if let Some(captured_piece) = self.get_piece(mov.dest(), SideToMove::Other) {
+            eval = evaluate::PIECE_VALUES[captured_piece as usize];
+        }
+
+        // Remove the attacking piece
+        let attacking_piece = self
+            .get_piece(mov.origin(), SideToMove::Side)
+            .unwrap();
+        self.pieces[0][attacking_piece as usize] ^= mov.origin().as_mask();
+        self.colors[0] ^= mov.origin().as_mask();
+
+        let mut beta = eval;
+        eval -= evaluate::PIECE_VALUES[attacking_piece as usize];
+        let mut alpha = eval;
+
+        loop {
+            // Get piece opponent captures with
+            if let Some((piece, attackers)) = self.area_attacked_by(mov.dest().as_mask()) {
+                let attacker = if self.side_to_move == Color::White {
+                    attackers.isolate_lowest_one()
+                } else {
+                    attackers.swap_bytes().isolate_lowest_one().swap_bytes()
+                };
+                self.pieces[1][piece as usize] ^= attacker;
+                self.colors[0] ^= attacker;
+                eval += evaluate::PIECE_VALUES[piece as usize];
+            } else {
+                return beta;
+            }
+
+            if eval <= alpha {
+                return alpha;
+            }
+
+            beta = std::cmp::min(beta, eval);
+
+            // Get piece we capture with
+            let pawn_attacks = {
+                let area = mov.dest().as_mask();
+                let attacks = (((area >> 7) & !consts::A_FILE) | ((area & !consts::A_FILE) >> 9)) & self.pieces[0][0];
+
+                (attacks != 0).then_some((Piece::Pawn, attacks))
+            };
+
+            if let Some((piece, attackers)) = pawn_attacks.or_else(|| self.area_attacked_by_non_pawns(mov.dest().as_mask(), &self.pieces[0])) {
+                let attacker = if self.side_to_move == Color::White {
+                    attackers.isolate_lowest_one()
+                } else {
+                    attackers.swap_bytes().isolate_lowest_one().swap_bytes()
+                };
+                self.pieces[0][piece as usize] ^= attacker;
+                self.colors[0] ^= attacker;
+                eval -= evaluate::PIECE_VALUES[piece as usize];
+            } else {
+                return alpha;
+            }
+
+            if eval >= beta {
+                return beta;
+            }
+
+            alpha = std::cmp::max(alpha, eval);
+        }
+    }
+
+    fn area_attacked_by_non_pawns(&self, area: Bitboard, enemy: &[Bitboard; 6]) -> Option<(Piece, Bitboard)> {
+        // Use xor to match asm implementation
+        let occ = self.colors[0] ^ self.colors[1];
 
         let move_fns = [
             movegen::knight_moves,
@@ -463,64 +535,29 @@ impl Board {
         None
     }
 
-    #[must_use]
-    pub fn see(mut self, mov: Move) -> i32 {
-        self.side_to_move = self.side_to_move.other();
 
-        let mut eval = 0;
-
-        // Remove the captured piece
-        if let Some(captured_piece) = self.get_piece(mov.dest(), self.side_to_move) {
-            eval = evaluate::PIECE_VALUES[captured_piece as usize];
+    /// Flips the board, including castling but ignoring ep
+    fn flip_board(&mut self) {
+        // flip board
+        for i in 0..6 {
+            let temp = self.pieces[0][i].swap_bytes();
+            self.pieces[0][i] = self.pieces[1][i].swap_bytes();
+            self.pieces[1][i] = temp;
         }
 
-        // Remove the attacking piece
-        let attacking_piece = self
-            .get_piece(mov.origin(), self.side_to_move.other())
-            .unwrap();
-        self.pieces[self.side_to_move.other() as usize][attacking_piece as usize] ^=
-            mov.origin().as_mask();
-        self.colors[0] ^= mov.origin().as_mask();
-
-        let mut beta = eval;
-        eval -= evaluate::PIECE_VALUES[attacking_piece as usize];
-        let mut alpha = eval;
-
-        loop {
-            // Get piece opponent captures with
-            self.side_to_move = self.side_to_move.other();
-            if let Some((piece, attackers)) = self.area_attacked_by(mov.dest().as_mask()) {
-                self.pieces[self.side_to_move.other() as usize][piece as usize] ^=
-                    attackers & attackers.wrapping_neg();
-                self.colors[0] ^= attackers & attackers.wrapping_neg();
-                eval += evaluate::PIECE_VALUES[piece as usize];
-            } else {
-                return beta;
-            }
-
-            if eval <= alpha {
-                return alpha;
-            }
-
-            beta = std::cmp::min(beta, eval);
-
-            // Get piece we capture with
-            self.side_to_move = self.side_to_move.other();
-            if let Some((piece, attackers)) = self.area_attacked_by(mov.dest().as_mask()) {
-                self.pieces[self.side_to_move.other() as usize][piece as usize] ^=
-                    attackers & attackers.wrapping_neg();
-                self.colors[0] ^= attackers & attackers.wrapping_neg();
-                eval -= evaluate::PIECE_VALUES[piece as usize];
-            } else {
-                return alpha;
-            }
-
-            if eval >= beta {
-                return beta;
-            }
-
-            alpha = std::cmp::max(alpha, eval);
+        {
+            let temp = self.colors[0].swap_bytes();
+            self.colors[0] = self.colors[1].swap_bytes();
+            self.colors[1] = temp;
         }
+
+        // set side to move
+        self.side_to_move = match self.side_to_move {
+            Color::White => Color::Black,
+            Color::Black => Color::White,
+        };
+
+        self.castling = self.castling.wrapping_mul(0x44) >> 4;
     }
 }
 
@@ -564,6 +601,10 @@ impl Square {
         Self::from_index((self as u8).wrapping_add_signed(offset))
     }
 
+    pub const fn flip_vertical(self) -> Square {
+        Self::from_index(self as u8 ^ 0b111000).unwrap()
+    }
+
     pub const fn as_mask(self) -> Bitboard {
         1 << self as u8
     }
@@ -597,11 +638,18 @@ pub enum Color {
     Black,
 }
 
-impl Color {
-    pub const fn other(self) -> Color {
+#[repr(u8)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SideToMove {
+    Side,
+    Other,
+}
+
+impl SideToMove {
+    pub const fn other(self) -> SideToMove {
         match self {
-            Color::White => Color::Black,
-            Color::Black => Color::White,
+            SideToMove::Side => SideToMove::Other,
+            SideToMove::Other => SideToMove::Side,
         }
     }
 }
@@ -652,17 +700,21 @@ impl Move {
     pub fn flags(self) -> MoveFlags {
         MoveFlags((self.0.get() >> 12) as u8)
     }
-}
 
-impl fmt::Display for Move {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    pub fn to_string(self, color: Color) -> String {
+        let (origin, dest) = if color == Color::White {
+            (self.origin(), self.dest())
+        } else {
+            (self.origin().flip_vertical(), self.dest().flip_vertical())
+        };
+
         const PROMOS: [&str; 4] = ["n", "b", "r", "q"];
         let promo = self
             .flags()
             .promo_piece()
             .map_or("", |p| PROMOS[p as usize - 1]);
 
-        write!(f, "{}{}{}", self.origin(), self.dest(), promo)
+        format!("{}{}{}", origin, dest, promo)
     }
 }
 
