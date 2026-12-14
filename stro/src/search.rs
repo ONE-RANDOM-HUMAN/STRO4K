@@ -182,7 +182,7 @@ impl<'a> Search<'a> {
         }
 
         // Extract pv from transposition table
-        loop {
+        while !self.game.is_repetition() {
             let hash = self.game.position().hash();
             let Some(next_move) = tt::load(hash).map(TTData::best_move) else {
                 break;
