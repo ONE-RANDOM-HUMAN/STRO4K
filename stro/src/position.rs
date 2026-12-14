@@ -79,11 +79,7 @@ impl Board {
         let dest_piece = mov.flags().promo_piece().unwrap_or(piece);
         pieces[dest_piece as usize] ^= mov.dest().as_mask();
 
-        self.move_index = if self.side_to_move == Color::White {
-            dest_piece as u32 * 64 + mov.dest() as u32
-        } else {
-            dest_piece as u32 * 64 + mov.dest().flip_vertical() as u32
-        };
+        self.move_index = dest_piece as u32 * 64 + mov.dest() as u32;
 
         // captures
         if mov.flags().is_capture() {
@@ -149,7 +145,6 @@ impl Board {
 
         self.flip_board();
 
-        // ep target halfway between origin and dest
         self.ep = if mov.flags() == MoveFlags::DOUBLE_PAWN_PUSH {
             mov.origin() as u8 + 32 // This is correct after flipping
         } else {
@@ -490,11 +485,7 @@ impl Board {
         loop {
             // Get piece opponent captures with
             if let Some((piece, attackers)) = self.area_attacked_by(mov.dest().as_mask()) {
-                let attacker = if self.side_to_move == Color::White {
-                    attackers.isolate_lowest_one()
-                } else {
-                    attackers.swap_bytes().isolate_lowest_one().swap_bytes()
-                };
+                let attacker = attackers.isolate_lowest_one();
                 self.pieces[1][piece as usize] ^= attacker;
                 self.colors[0] ^= attacker;
                 eval += evaluate::PIECE_VALUES[piece as usize];
@@ -517,11 +508,7 @@ impl Board {
             };
 
             if let Some((piece, attackers)) = pawn_attacks.or_else(|| self.area_attacked_by_non_pawns(mov.dest().as_mask(), &self.pieces[0])) {
-                let attacker = if self.side_to_move == Color::White {
-                    attackers.isolate_lowest_one()
-                } else {
-                    attackers.swap_bytes().isolate_lowest_one().swap_bytes()
-                };
+                let attacker = attackers.isolate_lowest_one();
                 self.pieces[0][piece as usize] ^= attacker;
                 self.colors[0] ^= attacker;
                 eval -= evaluate::PIECE_VALUES[piece as usize];

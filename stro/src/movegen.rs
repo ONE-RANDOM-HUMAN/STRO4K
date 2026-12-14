@@ -1,5 +1,5 @@
 use crate::consts::{A_FILE, AB_FILE, ALL, H_FILE};
-use crate::position::{Bitboard, Board, Color, Move, MoveFlags, MovePlus, Square};
+use crate::position::{Bitboard, Board, Move, MoveFlags, MovePlus, Square};
 
 pub type MoveFn = fn(Bitboard, Bitboard) -> Bitboard;
 pub type MoveBuf = std::mem::MaybeUninit<[MovePlus; 256]>;
@@ -29,22 +29,7 @@ pub fn gen_moves<'a>(position: &Board, buf: &'a mut MoveBuf) -> &'a mut [MovePlu
         let mut i = 5;
         while i != 0 {
             // SAFETY: There is sufficient memory in `buf` to store the moves
-            let old_ptr = ptr;
             ptr = unsafe { gen_piece(ptr, pieces[i], occ, side, movements[i - 1]) };
-
-            if position.side_to_move() == Color::Black {
-                let len = unsafe { ptr.offset_from_unsigned(old_ptr) };
-                let slice = unsafe { std::slice::from_raw_parts_mut(old_ptr, len) };
-                slice.sort_unstable_by(|x, y| {
-                    (x.mov.origin().flip_vertical() as u8)
-                        .cmp(&(y.mov.origin().flip_vertical() as u8))
-                        .then_with(|| {
-                            (x.mov.dest().flip_vertical() as u8)
-                                .cmp(&(y.mov.dest().flip_vertical() as u8))
-                        })
-                });
-            }
-
             i -= 1;
         }
 
