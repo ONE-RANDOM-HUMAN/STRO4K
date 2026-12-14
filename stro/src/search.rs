@@ -276,7 +276,7 @@ impl<'a> Search<'a> {
         let mut static_eval = {
             let hist_index = self.game.position().side_to_move() as usize;
             let conthist_index = hist_index
-                + self.conthist_stack[ply + 1] / std::mem::size_of::<HistoryTable>();
+                + ((self.conthist_stack[ply + 1] / std::mem::size_of::<HistoryTable>()) ^ 0b111_0000);
             let conthist = *self.history[conthist_index].corrhist() >> CORR_HIST_SCALE_SHIFT;
 
             let conthist2_index =
@@ -452,7 +452,7 @@ impl<'a> Search<'a> {
                 if depth > 0 {
                     let hist_index = self.game.position().side_to_move() as usize;
                     let conthist_index = hist_index
-                        + self.conthist_stack[ply + 1] / std::mem::size_of::<HistoryTable>();
+                        + ((self.conthist_stack[ply + 1] / std::mem::size_of::<HistoryTable>()) ^ 0b111_0000);
 
                     let conthist2_index =
                         hist_index + self.conthist_stack[ply] / std::mem::size_of::<HistoryTable>();
@@ -512,7 +512,8 @@ impl<'a> Search<'a> {
                 continue;
             }
 
-            // Set conthist
+            // Set conthist to a side-to-move relative index. Then index at odd ply offsets needs to
+            // be flipped.
             self.conthist_stack[ply + 2] = self.game.position().move_index() as usize
                 * 2
                 * std::mem::size_of::<HistoryTable>();
@@ -578,7 +579,7 @@ impl<'a> Search<'a> {
 
                     {
                         let index = self.game.position().side_to_move() as usize
-                            + self.conthist_stack[ply + 1] / std::mem::size_of::<HistoryTable>();
+                            + ((self.conthist_stack[ply + 1] / std::mem::size_of::<HistoryTable>()) ^ 0b111_0000);
                         let conthist = &mut self.history[index];
 
                         conthist.beta_cutoff(mov, depth);
@@ -622,7 +623,7 @@ impl<'a> Search<'a> {
 
                 let hist_index = self.game.position().side_to_move() as usize;
                 let conthist_index = hist_index
-                    + self.conthist_stack[ply + 1] / std::mem::size_of::<HistoryTable>();
+                    + ((self.conthist_stack[ply + 1] / std::mem::size_of::<HistoryTable>()) ^ 0b111_0000);
 
                 let entry = self.history[conthist_index].corrhist();
                 *entry = diff * weight
