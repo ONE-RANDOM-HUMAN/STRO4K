@@ -373,10 +373,11 @@ alpha_beta:
     mov al, 2 ; rest of eax is alread 0
 .reptition_loop_head:
     ; check for 50 move reset
-    cmp byte [rdi + Board.fifty_moves], 0
-    je .repetition_loop_end
+    cmp byte [rdi + Board.fifty_moves], 1
+    jbe .repetition_loop_end
 
-    ; previous position
+    ; previous position for same side to move
+    add rdi, -Board_size
     add rdi, -Board_size
 
     mov ecx, 115

@@ -187,30 +187,25 @@ impl<'a> Game<'a> {
     #[must_use]
     pub fn is_repetition(&self) -> bool {
         let position = self.position();
-        if position.fifty_moves() == 0 {
-            return false;
-        }
-
         let mut ptr = self.ptr;
 
         let mut count = 1;
         loop {
-            // SAFETY: The pointer is always valid because the first
-            // position is startpos, so `fifty_moves == 0` and we exit
-            // the loop.
+            // SAFETY: The pointer is always valid because the first position is startpos, so the
+            // first two positions have `fifty_moves <= 1` and we exit the loop.
             unsafe {
-                ptr = ptr.sub(1);
+                // Can't have repetition after a 50-mr reset
+                if (*ptr).fifty_moves() <= 1 {
+                    return false;
+                }
+
+                ptr = ptr.sub(2);
 
                 if (*ptr).repetition_eq(position) {
                     count += 1;
                     if count == 3 {
                         return true;
                     }
-                }
-
-                // Can't have repetition after a 50-mr reset
-                if (*ptr).fifty_moves() == 0 {
-                    return false;
                 }
             }
         }
