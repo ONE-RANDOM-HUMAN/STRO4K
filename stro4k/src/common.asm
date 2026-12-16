@@ -1,4 +1,12 @@
-%if %isdef(EXPORT_SYSV) || !%isdef(AVX512)
+AVX512_NONE equ 0
+AVX512_SKYLAKEX equ 1
+AVX512_FULL equ 2
+
+%ifndef AVX512
+%define AVX512 AVX512_NONE
+%endif
+
+%if %isdef(EXPORT_SYSV) || AVX512 < AVX512_SKYLAKEX
 ; without AVX-512, some jumps are too big with absolute addressing
 default rel
 %else
@@ -24,7 +32,7 @@ extern TT_MASK
 extern RUNNING
 %endif
 
-%ifndef AVX512
+%if AVX512 == AVX512_NONE
 cpu noevex
 %endif
 

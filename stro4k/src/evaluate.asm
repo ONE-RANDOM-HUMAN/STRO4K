@@ -352,7 +352,7 @@ evaluate:
 .kingside_pawn_shield:
     and eax, 111b
     vpmovsxbw xmm1, qword [rbp + PAWN_SHIELD_EVAL - EVAL_WEIGHTS + 2 * rax]
-%ifdef AVX512
+%if AVX512 >= AVX512_SKYLAKEX
     vpbroadcastw xmm2, edi
 %else
     vpbroadcastw xmm2, word [rsp]
@@ -413,7 +413,7 @@ evaluate:
     vpmovsxbw xmm1, qword [rbp + MOBILITY_EVAL - EVAL_WEIGHTS + 2 * rcx - 2]
 
     popcnt rdi, rax
-%ifdef AVX512
+%if AVX512 >= AVX512_SKYLAKEX
     vpbroadcastw xmm2, edi
 %else
     vmovd xmm2, edi
@@ -433,7 +433,7 @@ evaluate:
     and rdi, qword [r11 + rdx * 8]
     popcnt rdi, rdi
 
-%ifdef AVX512
+%if AVX512 >= AVX512_SKYLAKEX
     vpbroadcastw xmm2, edi
 %else
     vmovd xmm2, edi

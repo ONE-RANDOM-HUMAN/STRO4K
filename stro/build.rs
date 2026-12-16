@@ -2,21 +2,17 @@ fn main() {
     if std::env::var("CARGO_FEATURE_ASM").is_ok() {
         let out_dir = std::env::var("OUT_DIR").unwrap();
 
-        const REQUIRED_AVX512_FEATURES: [&str; 6] = [
-            "avx512f",
-            "avx512bw",
-            "avx512dq",
-            "avx512vl",
-            "avx512vpopcntdq",
-            "vaes",
+        let required_avx512_features = [
+            vec![],
+            vec!["avx512f", "avx512bw", "avx512dq", "avx512vl"],
+            vec!["avx512f", "avx512bw", "avx512dq", "avx512vl", "avx512vpopcntdq", "vaes"],
         ];
 
         let features = std::env::var("CARGO_CFG_TARGET_FEATURE").unwrap();
-        let avx512 = REQUIRED_AVX512_FEATURES
+        let avx512 = required_avx512_features
             .into_iter()
-            .all(|x| features.contains(x));
-
-        let avx512: &[_] = if avx512 { &["-d", "AVX512"] } else { &[] };
+            .rposition(|x| x.iter().all(|x| features.contains(x)))
+            .unwrap();
 
         let status = std::process::Command::new("nasm")
             .args(["-f", "elf64"])
@@ -24,7 +20,7 @@ fn main() {
             .args(["-F", "dwarf"])
             .args(["-d", "EXPORT_SYSV"])
             .args(["-d", "NUM_THREADS=1"])
-            .args(avx512)
+            .args(["-d", &format!("AVX512={avx512}")])
             .arg("combined.asm")
             .args(["-o", &format!("{out_dir}/combined.o")])
             .current_dir("../stro4k/src")

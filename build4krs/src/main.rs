@@ -10,16 +10,24 @@ const LPS: [u8; 5] = [0, 1, 2, 3, 4];
 const PBS: [u8; 5] = [0, 1, 2, 3, 4];
 const MFS: [&str; 5] = ["hc3", "hc4", "bt2", "bt3", "bt4"];
 
+enum Avx512 {
+    None = 0,
+    SkylakeX = 1,
+    Full = 2,
+}
+
 fn main() -> io::Result<()> {
     let args = std::env::args().collect::<Vec<_>>();
     if args.len() != 4 && args.len() != 5 {
         panic!("Incorrect number of arguments");
     }
 
-    let avx512 = args.get(4).map_or(false, |arg| {
-        assert_eq!(arg, "--avx512");
-        true
-    });
+    let avx512 = match args.get(4).map(|x| &**x) {
+        None | Some("--avx512=none") => Avx512::None,
+        Some("--avx512=skylakex") => Avx512::SkylakeX,
+        Some("--avx512=full") => Avx512::Full,
+        Some(arg) => panic!("Invalid argument '{arg}'"),
+    };
 
     let temp = std::process::Command::new("mktemp").arg("-d").output()?;
 
@@ -39,20 +47,14 @@ fn main() -> io::Result<()> {
     result
 }
 
-fn build4k(output_path: &str, threads: usize, tt_size_mb: usize, avx512: bool, temp: &str) -> io::Result<()> {
-    let avx512: &[_] = if avx512 {
-        &["-d", "AVX512"]
-    } else {
-        &[]
-    };
-
+fn build4k(output_path: &str, threads: usize, tt_size_mb: usize, avx512: Avx512, temp: &str) -> io::Result<()> {
     // nasm
     let status = std::process::Command::new("nasm")
         .current_dir(std::fs::canonicalize("stro4k/src")?)
         .args(["-f", "elf64"])
         .args(["-d", &format!("NUM_THREADS={threads}")])
         .args(["-d", &format!("TT_SIZE_MB={tt_size_mb}")])
-        .args(avx512)
+        .args(["-d", &format!("AVX512={}", avx512 as u32)])
         .arg("combined.asm")
         .args(["-o", &format!("{temp}/combined.o")])
         .status()?;

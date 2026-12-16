@@ -487,7 +487,7 @@ alpha_beta:
     add eax, edx
 
     ; non pawn hash
-%ifdef AVX512
+%if AVX512 >= AVX512_FULL
     vmovdqu ymm0, yword [rsi + 8]
     vaesenc ymm0, ymm0, yword [rsi + 16]
     vextracti128 xmm1, ymm0, 1
@@ -511,7 +511,7 @@ alpha_beta:
     sar edx, CORR_HIST_SCALE_SHIFT
     add eax, edx
 
-%ifdef AVX512
+%if AVX512 >= AVX512_FULL
     vmovdqu ymm0, yword [rsi + 48 + 8]
     vaesenc ymm0, ymm0, yword [rsi + 48 + 16]
     vextracti128 xmm1, ymm0, 1
@@ -552,7 +552,7 @@ alpha_beta:
     add eax, edx
 
     ; material hash
-%ifdef AVX512
+%if AVX512 >= AVX512_FULL
     vpopcntq zmm0, zword [rsi]
     vpopcntq zmm1, zword [rsi + 32]
 

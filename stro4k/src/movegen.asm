@@ -236,7 +236,7 @@ bishop_moves:
 ; l_mask - xmm7,
 ; shifts - xmm1
 dumb7fill:
-%ifdef AVX512
+%if AVX512 >= AVX512_SKYLAKEX
     vpbroadcastq xmm2, r8 ; l_gen
     vpbroadcastq xmm4, r9 ; occ
 
@@ -335,7 +335,7 @@ knight_moves:
     vmovdqu ymm7, yword [NOT_A_FILE]
     vpmovzxbq ymm1, dword [KNIGHT_SHIFTS]
 
-%ifdef AVX512
+%if AVX512 >= AVX512_SKYLAKEX
     vpbroadcastq ymm2, r8
 
     vpsllvq ymm5, ymm2, ymm1
