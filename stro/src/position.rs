@@ -2,6 +2,7 @@ use std::arch::x86_64::{_mm_cvtsi128_si64, _mm_set_epi64x};
 use std::{arch::x86_64::_mm_aesenc_si128, fmt};
 use std::num::NonZeroU16;
 
+use crate::movegen::{MoveBuf, gen_moves};
 use crate::{consts, evaluate, movegen};
 
 pub type Bitboard = u64;
@@ -218,6 +219,26 @@ impl Board {
         self.is_area_attacked(self.pieces[self.side_to_move as usize][5])
     }
 
+    pub fn has_legal_ep(&self) -> bool {
+        if self.ep == 64 {
+            return false;
+        }
+
+        let mut buffer = MoveBuf::uninit();
+        let moves = gen_moves(self, &mut buffer);
+
+        moves
+            .iter()
+            .any(|mov| {
+                if mov.mov.flags() != MoveFlags::EN_PASSANT {
+                    return false;
+                }
+
+                let mut position = *self;
+                position.make_move(mov.mov)
+            })
+    }
+
     pub fn from_fen(fen: &str) -> Option<Self> {
         let mut parts = fen.split_ascii_whitespace();
         let mut position = Self {
@@ -418,9 +439,12 @@ impl Board {
     }
 
     pub fn repetition_eq(&self, other: &Board) -> bool {
+        self.repetition_eq_without_ep(other) && self.ep == other.ep
+    }
+
+    pub fn repetition_eq_without_ep(&self, other: &Board) -> bool {
         self.pieces == other.pieces
             && self.side_to_move == other.side_to_move
-            && self.ep == other.ep
             && self.castling == other.castling
     }
 

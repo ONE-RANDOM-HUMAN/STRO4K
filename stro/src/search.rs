@@ -183,7 +183,7 @@ impl<'a> Search<'a> {
 
         // Extract pv from transposition table. We don't need to check for checkmate or stalemate
         // because the PV can't continue in those cases.
-        while !(self.game.is_repetition() || self.game.position().fifty_moves() >= 100) {
+        while !(self.game.is_repetition_with_ep() || self.game.position().fifty_moves() >= 100) {
             let hash = self.game.position().hash();
             let Some(next_move) = tt::load(hash).map(TTData::best_move) else {
                 break;

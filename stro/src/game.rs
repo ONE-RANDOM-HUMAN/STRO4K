@@ -210,6 +210,38 @@ impl<'a> Game<'a> {
             }
         }
     }
+
+    /// Like 'is_repetition', but checks all legal moves. This makes a difference for e.p., but is
+    /// too slow to use except for pv verification.
+    #[must_use]
+    pub fn is_repetition_with_ep(&self) -> bool {
+        let position = self.position();
+        let has_ep = position.has_legal_ep();
+        let mut ptr = self.ptr;
+
+        let mut count = 1;
+        loop {
+            // SAFETY: The pointer is always valid because the first position is startpos, so the
+            // first two positions have `fifty_moves <= 1` and we exit the loop.
+            unsafe {
+                // Can't have repetition after a 50-mr reset
+                if (*ptr).fifty_moves() <= 1 {
+                    return false;
+                }
+
+                ptr = ptr.sub(2);
+
+                if (*ptr).repetition_eq_without_ep(position)
+                    && (*ptr).has_legal_ep() == has_ep
+                {
+                    count += 1;
+                    if count == 3 {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
