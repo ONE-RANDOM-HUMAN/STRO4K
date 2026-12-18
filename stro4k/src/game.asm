@@ -4,8 +4,6 @@ section .text
 ; rdx - move
 ; carry flag indicates illegality
 ; Sets rsi to a pointer to the new board
-; Sets r8 to the pieces of the side that moved
-; Sets r9 to the pieces of the side to move
 ; Preserves eax for null moves
 game_make_move:
     ; make copy of board
@@ -15,13 +13,6 @@ game_make_move:
 
     rep movsb ; rsi - new board
 
-    lea r8, [rsi + Board.white_pieces]
-    lea r9, [rsi + Board.black_pieces]
-    cmp byte [rsi + Board.side_to_move], 0
-    je .white_to_move
-
-    xchg r8, r9
-.white_to_move:
     mov cl, 64
     test edx, edx
     jz .null_move
@@ -52,7 +43,7 @@ game_make_move:
     ; remove origin
     xor edi, edi
     bts rdi, rdx
-    xor qword [r8 + 8 * rax], rdi
+    xor qword [rsi + Board.side_pieces + 8 * rax], rdi
 
     test bl, PROMO_FLAG
     jz .no_promo
@@ -70,27 +61,23 @@ game_make_move:
     shl eax, 6
     add al, dl
 
-    ; movzx edi, dl
-    ; lea edi, [rdi + 2 * rdi]
-    ; lea edi, [rax + 2 * rdi]
+    cmp byte [rsi + Board.side_to_move], 0
+    je .white_move_index
 
+    xor al, 38h
+.white_move_index:
     mov dword [rsi + Board.move_index], eax
     xchg eax, edi
 
     ; rdi - destination mask
     xor edi, edi
     bts rdi, rdx
-    xor qword [r8 + 8 * rax], rdi
+    xor qword [rsi + 8 * rax], rdi
 
     cmp al, 5 ; king can't be promo piece, so al has not changed
     jne .no_king_move
 
-    mov al, 1100b ; upper part of rax is irrelevant
-    cmp byte [rsi + Board.side_to_move], 0
-    je .white_king_move
-    shr eax, 2
-.white_king_move:
-    and byte [rsi + Board.castling], al
+    and byte [rsi + Board.castling], 1100b
 
     ; rbx - castle rook mask
     mov eax, 00001001b
@@ -103,18 +90,12 @@ game_make_move:
     jne .no_castle
 
 .castle:
-    cmp byte [rsi + Board.side_to_move], 0
-    je .white_castle
-
-    bswap rax
-    bswap rdi
-.white_castle:
-    xor qword [r8 + 24], rax
+    xor qword [rsi + 24 + Board.side_pieces], rax
     jmp .king_move
 .no_castle:
 .no_king_move:
     ; rdi king area
-    mov rdi, qword [r8 + 40]
+    mov rdi, qword [rsi + 40 + Board.side_pieces]
 .king_move:
     test bl, CAPTURE_FLAG
     jz .no_capture
@@ -131,24 +112,24 @@ game_make_move:
     ; remove the captured piece
     xor eax, eax
     bts rax, rdx
-    xor qword [r9 + 8 * rcx], rax
+    xor qword [rsi + 8 * rcx + Board.enemy_pieces], rax
 .no_capture:
 
     xor eax, eax
     mov ecx, 5
 .update_colors_head_1:
-    or rax, qword [rsi + Board.white_pieces + 8 * rcx]
+    or rax, qword [rsi + Board.side_pieces + 8 * rcx]
     dec ecx
     jns .update_colors_head_1
-    mov qword [rsi + Board.white], rax
+    mov qword [rsi + Board.side_occ], rax
 
     xor eax, eax
     mov ecx, 5
 .update_colors_head_2:
-    or rax, qword [rsi + Board.black_pieces + 8 * rcx]
+    or rax, qword [rsi + Board.enemy_pieces + 8 * rcx]
     dec ecx
     jns .update_colors_head_2
-    mov qword [rsi + Board.black], rax
+    mov qword [rsi + Board.enemy_occ], rax
 
     ; rdi - area
     call board_area_attacked_by
@@ -170,14 +151,10 @@ game_make_move:
 
     ; rdi - origin | dest
     bts rdi, rdx
-
-    mov cl, dl
-    and cl, 63
     shr edx, 6
 
     ; cl - ep target - (origin + dest) / 2
-    add cl, al
-    shr cl, 1
+    lea ecx, [rax + 32]
 
     cmp dl, DOUBLE_PAWN_PUSH_FLAG
     mov al, 64
@@ -196,6 +173,27 @@ game_make_move:
     ; update 50 move rule
     inc byte [rsi + Board.fifty_moves]
 
+    ; flip board
+    mov ecx, 5
+.flip_board_head:
+    mov rdi, qword [rsi + 8 * rcx]
+    mov rdx, qword [rsi + 8 * rcx + Board.enemy_pieces]
+    movbe qword [rsi + 8 * rcx], rdx
+    movbe qword [rsi + 8 * rcx + Board.enemy_pieces], rdi
+
+    dec ecx
+    jns .flip_board_head
+
+    mov rdi, qword [rsi + Board.side_occ]
+    mov rdx, qword [rsi + Board.enemy_occ]
+    movbe qword [rsi + Board.side_occ], rdx
+    movbe qword [rsi + Board.enemy_occ], rdi
+
+    ; swap castling
+    imul edx, dword [rsi + Board.castling], 44h
+    shr dl, 4
+    mov byte [rsi + Board.castling], dl
+
     ; update side to move, clear CF
     xor byte [rsi + Board.side_to_move], 1
 
@@ -204,47 +202,40 @@ game_make_move:
 .end:
     ret
 
-; pieces - r8
+; pieces - rsi
 ; move - rdx
 ; returns origin in eax, dest in ecx
 ; clobbers rax, rcx, rdi
 board_get_move_pieces:
     mov ecx, 5
 .loop_head_1:
-    mov rdi, qword [r8 + 8 * rcx]
+    mov rdi, qword [rsi + 8 * rcx]
     bt rdi, rdx
     jc .end_1
     dec ecx
     jns .loop_head_1
 .end_1:
-    xor r8, 48
+    xor rsi, 48
     ror edx, 6
     xchg eax, ecx
 
     mov ecx, 5
 .loop_head_2:
-    mov rdi, qword [r8 + 8 * rcx]
+    mov rdi, qword [rsi + 8 * rcx]
     bt rdi, rdx
     jc .end_2
     dec ecx
     jns .loop_head_2
 .end_2:
-    xor r8, 48
-    ror edx, 32 - 6
+    xor rsi, 48
+    rol edx, 6
     ret
     
 
 ; rsi - board
 ; returns value in NZ flag and al
 board_is_check:
-    mov rdi, qword [rsi + 40] ; king
-    cmp byte [rsi + Board.side_to_move], 0
-    je .white_king
-
-    mov rdi, qword [rsi + Board.black_pieces + 40] ; king
-.white_king:
-
-    ; jmp board_area_attacked_by
+    mov rdi, qword [rsi + 40 + Board.side_pieces] ; king
 
 ; board - rsi
 ; area - rdi
@@ -253,55 +244,50 @@ board_is_check:
 ; interprets the occupied squares as white ^ black
 ; sets r10 to enemy pieces
 board_area_attacked_by:
-    ; r8 - area
-    mov r8, rdi
-    mov r9, qword [NOT_A_FILE]
+    ; cl - rotation
+    mov cl, 7
 
     ; r10 - enemy pieces
-    lea r10, [rsi + Board.black_pieces]
+    lea r10, [rsi + Board.enemy_pieces]
 
-
+.custom_consts:
+    ; r8 - area
+    mov r8, rdi
     mov rax, rdi
-    cmp byte [rsi + Board.side_to_move], 0
-    jne .enemy_white
 
-    ; pawn moves from area
-    shl rax, 9
-    and rax, r9
-    and rdi, r9
-    shl rdi, 7
-    jmp .enemy_black
-.enemy_white:
-    xor r10, 48
 
-    shr rax, 7
-    and rax, r9
-    and rdi, r9
-    shr rdi, 9
-.enemy_black:
-    or rax, rdi
-
-    ; pawn attacks
-    xor edi, edi
-    and rax, qword [r10]
-    jnz .end
+    ; Using rotations instead of shifts here is safe because pawns are never
+    ; on the 1st/8th ranks
+    rol rdi, cl
+    add ecx, 2
+    rol rax, cl
 
     ; r9 - occ
     ; Usually, white and black pieces are disjoint and xor is equivalent to or,
     ; however using xor here allows a simpler SEE implementation
-    mov r9, qword [rsi + Board.white]
-    xor r9, qword [rsi + Board.black]
-    
-    lea rcx, [move_fns]
-    mov edi, 1
+    mov r9, qword [rsi + Board.side_occ]
+    xor r9, qword [rsi + Board.enemy_occ]
+
+    and rax, qword [NOT_A_FILE]
+    and rdi, qword [NOT_H_FILE]
+    or rax, rdi
+
+    lea rcx, [move_fns - 2]
+
+    ; pawn attacks
+    xor edi, edi
+    jmp .piece_moves_start
+
 .piece_moves_head:
-    call rcx
-    and rax, qword [r10 + 8 * rdi]
-    jnz .end
     add rcx, 2
     inc edi
     cmp edi, 6
-    jne .piece_moves_head ; jne = jnz
+    je .end ; je = jz
+
+    call rcx
+.piece_moves_start:
+    and rax, qword [r10 + 8 * rdi]
+    jz .piece_moves_head
 .end:
     ret
 

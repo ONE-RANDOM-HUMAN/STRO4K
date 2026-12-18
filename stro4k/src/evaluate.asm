@@ -253,8 +253,8 @@ evaluate:
 
     ; Side to move
     mov r10, rsi
-    lea r11, [rsi + Board.black_pieces]
-    lea r15, [rsi + Board.black]
+    lea r11, [rsi + Board.enemy_pieces]
+    lea r15, [rsi + Board.enemy_occ]
 
     ; Pawn attacks
     mov r8, 0101010101010101h
@@ -281,18 +281,10 @@ evaluate:
     vpmovsxbw xmm0, qword [rbp + TEMPO_EVAL - EVAL_WEIGHTS]
 
     ; r9 - occ
-    mov r9, qword [rsi + Board.white]
-    xor r9, qword [rsi + Board.black]
-
-    cmp byte [rsi + Board.side_to_move], 0
-    je .white_to_move
+    mov r9, qword [rsi + Board.side_occ]
+    xor r9, qword [rsi + Board.enemy_occ]
 
 .side_eval_head:
-    xchg r10, r11
-    xchg r13, r14
-    xor r15, 8
-.white_to_move:
-
     ; bishop pair
     mov rbx, LIGHT_SQUARES
     mov rax, qword [r10 + 16]
@@ -558,6 +550,11 @@ evaluate:
     vpxor xmm1, xmm1, xmm1
     vpsubw xmm0, xmm1, xmm0
 
+    ; flip
+    xchg r10, r11
+    xchg r13, r14
+    xor r15, 8
+
     ; Since rsi is a pointer to a board, it must be aligned
     ; so we can loop twice by testing and complementing the
     ; least significant bit
@@ -590,7 +587,7 @@ evaluate:
 
     neg eax
     js .no_enemy_insufficient_material
-    cmp qword [r10], 0
+    cmp qword [rsi + Board.enemy_pieces], 0
     jne .no_enemy_insufficient_material
     cmp eax, 700
     jg .no_enemy_insufficient_material
@@ -599,7 +596,7 @@ evaluate:
 
     neg eax
     js .no_side_insufficient_material
-    cmp qword [r11], 0
+    cmp qword [rsi + Board.side_pieces], 0
     jne .no_side_insufficient_material
     cmp eax, 700
     jg .no_side_insufficient_material

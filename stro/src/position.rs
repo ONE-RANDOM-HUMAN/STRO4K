@@ -71,15 +71,17 @@ impl Board {
     #[must_use]
     pub fn make_move(&mut self, mov: Move) -> bool {
         let piece = self.get_piece(mov.origin(), SideToMove::Side).unwrap();
-        let pieces = &mut self.pieces[0];
 
         // move the piece
-        pieces[piece as usize] ^= mov.origin().as_mask();
+        self.pieces[0][piece as usize] ^= mov.origin().as_mask();
 
         let dest_piece = mov.flags().promo_piece().unwrap_or(piece);
-        pieces[dest_piece as usize] ^= mov.dest().as_mask();
+        self.pieces[0][dest_piece as usize] ^= mov.dest().as_mask();
 
         self.move_index = dest_piece as u32 * 64 + mov.dest() as u32;
+        if self.side_to_move == Color::Black {
+            self.move_index ^= 0b111_000;
+        }
 
         // captures
         if mov.flags().is_capture() {
@@ -96,16 +98,15 @@ impl Board {
             }
         }
 
-        let pieces = &mut self.pieces[0];
-        let mut king_area = pieces[Piece::King as usize];
+        let mut king_area = self.pieces[0][Piece::King as usize];
         if piece == Piece::King {
             self.castling &= 0b1100;
 
             if mov.flags() == MoveFlags::QUEENSIDE_CASTLE {
-                pieces[Piece::Rook as usize] ^= 0b0000_1001;
+                self.pieces[0][Piece::Rook as usize] ^= 0b0000_1001;
                 king_area = 0b0001_1100;
             } else if mov.flags() == MoveFlags::KINGSIDE_CASTLE {
-                pieces[Piece::Rook as usize] ^= 0b1010_0000;
+                self.pieces[0][Piece::Rook as usize] ^= 0b1010_0000;
                 king_area = 0b0111_0000;
             }
         }

@@ -216,6 +216,8 @@ _start:
     call write8
 
     mov ecx, dword [rbx + 4]
+    xor ecx, dword [rbx + MOVE_FLIP - SEARCH_RESULT]
+
     mov eax, 07070707h
     pdep eax, ecx, eax
     add eax, "a1a1"
@@ -253,6 +255,8 @@ _start:
     lea rsi, [rsp + Search_size]
     mov qword [rbx], rsi
 
+    and dword [MOVE_FLIP], 0
+
     ; check if there ane any moves
     call read1
     cmp al, `\n`
@@ -274,6 +278,9 @@ _start:
     mov ebp, 07070707h
     pext ebp, eax, ebp
 
+    xor ebp, dword [MOVE_FLIP]
+    xor dword [MOVE_FLIP], 7070o
+
     mov rsi, qword [rbx]
     mov rdi, rsp
     call gen_moves
@@ -284,12 +291,10 @@ _start:
     mov ecx, edx
     and ch, 00001111b
     cmp ecx, ebp
-    je .position_move_found
-
     ; if we go past the end, then the move was illegal
     ; or there was a bug and it's just too bad
-    jmp .position_find_move_head
-.position_move_found:
+    jne .position_find_move_head
+
     test dh, PROMO_FLAG << 4
     jz .position_promo_end
 
