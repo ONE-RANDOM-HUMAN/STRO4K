@@ -790,6 +790,12 @@ alpha_beta:
     cmp ecx, 3
     jnge .no_null_move
 
+    mov rsi, qword [rbx]
+    mov rdi, qword [rsi + Board.side_pieces]
+    xor rdi, qword [rsi + Board.side_pieces + 40]
+    xor rdi, qword [rsi + Board.side_occ]
+    jz .no_null_move
+
     ; null move pruning
     xor edx, edx
     call game_make_move ; preserves eax
