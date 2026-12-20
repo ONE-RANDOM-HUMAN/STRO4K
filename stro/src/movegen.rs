@@ -40,20 +40,25 @@ pub fn gen_moves<'a>(position: &Board, buf: &'a mut MoveBuf) -> &'a mut [MovePlu
         }
     }
 
-    // // SAFETY: begin..ptr is a valid pointer range in buf
+    // SAFETY: begin..ptr is a valid pointer range in buf
     unsafe { std::slice::from_raw_parts_mut(start, ptr.offset_from(start) as usize) }
 }
 
-pub(super) fn dumb7fill(gen_: Bitboard, l_mask: Bitboard, occ: Bitboard, shift: u32) -> Bitboard {
+fn kogge_stone(gen_: Bitboard, l_mask: Bitboard, r_mask: Bitboard, occ: Bitboard, shift: u32) -> Bitboard {
     let (mut l_gen, mut r_gen) = (gen_, gen_);
 
-    // only 6 required for attacks
-    for _ in 0..6 {
-        l_gen |= (l_gen << shift) & l_mask & !occ;
-        r_gen |= ((r_gen & l_mask) >> shift) & !occ;
+    let (mut l_prop, mut r_prop) = (!occ & l_mask, !occ & r_mask);
+
+    let mut next_shift = shift;
+    for _ in 0..3 {
+        l_gen |= l_prop & (l_gen << next_shift);
+        r_gen |= r_prop & (r_gen >> next_shift);
+        l_prop &= l_prop << next_shift;
+        r_prop &= r_prop >> next_shift;
+        next_shift *= 2;
     }
 
-    ((l_gen << shift) & l_mask) | ((r_gen & l_mask) >> shift)
+    ((l_gen << shift) & l_mask) | ((r_gen >> shift) & r_mask)
 }
 
 pub fn knight_moves(pieces: Bitboard, _occ: Bitboard) -> Bitboard {
@@ -63,11 +68,11 @@ pub fn knight_moves(pieces: Bitboard, _occ: Bitboard) -> Bitboard {
 }
 
 pub fn bishop_moves(pieces: Bitboard, occ: Bitboard) -> Bitboard {
-    dumb7fill(pieces, !A_FILE, occ, 9) | dumb7fill(pieces, !H_FILE, occ, 7)
+    kogge_stone(pieces, !A_FILE, !H_FILE, occ, 9) | kogge_stone(pieces, !H_FILE, !A_FILE, occ, 7)
 }
 
 pub fn rook_moves(pieces: Bitboard, occ: Bitboard) -> Bitboard {
-    dumb7fill(pieces, !A_FILE, occ, 1) | dumb7fill(pieces, ALL, occ, 8)
+    kogge_stone(pieces, !A_FILE, !H_FILE, occ, 1) | kogge_stone(pieces, ALL, ALL, occ, 8)
 }
 
 pub fn queen_moves(pieces: Bitboard, occ: Bitboard) -> Bitboard {

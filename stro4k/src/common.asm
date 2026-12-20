@@ -164,8 +164,10 @@ alignb 8
 TT_MASK:
     dq TT_ENTRY_COUNT - 1
 %endif
-ALL_MASK:
-    dq 0FFFF_FFFF_FFFF_FFFFh
+NOT_1ST_RANK:
+    dq ~0000_0000_0000_00FFh
+NOT_8TH_RANK:
+    dq ~0FF00_0000_0000_0000h
 NOT_A_FILE:
     dq ~0101_0101_0101_0101h
 NOT_H_FILE:
@@ -198,12 +200,16 @@ STARTPOS:
     dd 000F4000h
 
 SHIFTS:
-ROOK_SHIFTS:
-    db 8
-    db 1
 BISHOP_SHIFTS:
     db 9
+    db -7
     db 7
+    db -9
+ROOK_SHIFTS:
+    db 8
+    db -8
+    db 1
+    db -1
 KNIGHT_SHIFTS:
     db 17
     db 15

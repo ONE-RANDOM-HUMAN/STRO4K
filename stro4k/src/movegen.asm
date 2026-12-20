@@ -179,76 +179,42 @@ gen_moves:
 
 
 ; r8 - gen (preserved)
-; r9 - occ (preserved)
-rook_moves:
-    vmovdqu xmm7, oword [ALL_MASK]
-    vpmovzxbq xmm1, word [ROOK_SHIFTS]
-    jmp dumb7fill
+; r9 - preserved
+knight_moves:
+    vmovdqu ymm7, yword [NOT_A_FILE]
+    vpmovzxbq ymm1, dword [KNIGHT_SHIFTS]
 
-; r8 - gen (preserved)
-; r9 - occ (preserved)
-bishop_moves:
-    vmovdqu xmm7, oword [NOT_A_FILE]
-    vpmovzxbq xmm1, word [BISHOP_SHIFTS]
-    
-    ; jmp dumb7fill
-
-; r8 - gen (preserved)
-; r9 - occ (preserved)
-; l_mask - xmm7,
-; shifts - xmm1
-dumb7fill:
 %if AVX512 >= AVX512_SKYLAKEX
-    vpbroadcastq xmm2, r8 ; l_gen
-    vpbroadcastq xmm4, r9 ; occ
+    vpbroadcastq ymm2, r8
 
-    vmovdqu xmm3, xmm2 ; r_gen
+    vpsllvq ymm4, ymm2, ymm1
+    vpand ymm5, ymm2, ymm7
+    vpsrlvq ymm5, ymm5, ymm1
 
-    mov al, 7
-.loop_head:
-    vpand xmm6, xmm3, xmm7
-    vpsllvq xmm5, xmm2, xmm1
-    vpand xmm5, xmm5, xmm7
-    vpsrlvq xmm6, xmm6, xmm1
-
-    vpternlogq xmm2, xmm4, xmm5, 0F2h
-    vpternlogq xmm3, xmm4, xmm6, 0F2h
-
-    dec al
-    jnz .loop_head
-
+    vpternlogq ymm5, ymm4, ymm7, 0F8h
 %else
-    vmovq xmm2, r8 ; gen
-    vmovq xmm4, r9, ; gen
-    vpbroadcastq xmm2, xmm2 ; l_gen
-    vpbroadcastq xmm4, xmm4 ; occ
+    vmovq xmm2, r8
+    vpbroadcastq ymm2, xmm2
 
-    vmovdqu xmm3, xmm2 ; r_gen
+    vpsllvq ymm3, ymm2, ymm1
+    vpand ymm4, ymm2, ymm7
+    vpand ymm3, ymm3, ymm7
+    vpsrlvq ymm4, ymm4, ymm1
 
-    mov al, 7
-    jmp .loop_start
-
-.loop_head:
-    vpandn xmm5, xmm4, xmm5
-    vpandn xmm6, xmm4, xmm6
-    vpor xmm2, xmm2, xmm5
-    vpor xmm3, xmm3, xmm6
-.loop_start:
-    vpsllvq xmm5, xmm2, xmm1
-    vpand xmm6, xmm3, xmm7
-    vpand xmm5, xmm5, xmm7
-    vpsrlvq xmm6, xmm6, xmm1
-
-    dec al
-    jnz .loop_head
+    vpor ymm5, ymm4, ymm3
 %endif
-.or:
-    vpor xmm7, xmm5, xmm6
-    vpunpckhqdq xmm1, xmm7, xmm7
+    jmp kogge_stone.or
 
-    vpor xmm1, xmm7, xmm1
-    vmovq rax, xmm1
+; r8 - gen (preserved)
+; r9 - occ (preserved)
+queen_moves:
+    call rook_moves
+    xchg rax, rdx
+
+    call bishop_moves
+    or rax, rdx
     ret
+
 
 move_fns:
 move_fn_knight:
@@ -276,49 +242,10 @@ move_fn_queen:
     %endif
 
 move_fn_king:
-    jmp king_moves
-    %if $ - move_fn_king != 2
-    %error "king jump not short"
-    %endif
-
-; r8 - gen (preserved)
-; r9 - occ (preserved)
-queen_moves:
-    call rook_moves
-    xchg rax, rdx
-
-    call bishop_moves
-    or rax, rdx
-    ret
-
-; r8 - gen (preserved)
-; r9 - preserved
-knight_moves:
-    vmovdqu ymm7, yword [NOT_A_FILE]
-    vpmovzxbq ymm1, dword [KNIGHT_SHIFTS]
-
-%if AVX512 >= AVX512_SKYLAKEX
-    vpbroadcastq ymm2, r8
-
-    vpsllvq ymm5, ymm2, ymm1
-    vpand ymm4, ymm2, ymm7
-    vpsrlvq ymm4, ymm4, ymm1
-
-    vpternlogq ymm5, ymm4, ymm7, 0ECh
-%else
-    vmovq xmm2, r8
-    vpbroadcastq ymm2, xmm2
-    
-    vpsllvq ymm3, ymm2, ymm1
-    vpand ymm4, ymm2, ymm7
-    vpand ymm3, ymm3, ymm7
-    vpsrlvq ymm4, ymm4, ymm1
-
-    vpor ymm5, ymm4, ymm3
-%endif
-    vextracti128 xmm6, ymm5, 1
-    jmp dumb7fill.or
-
+    ; jmp king_moves
+    ; %if $ - move_fn_king != 2
+    ; %error "king jump not short"
+    ; %endif
 ; r8 - gen (preserved)
 ; r9 - preserved
 king_moves:
@@ -342,5 +269,107 @@ king_moves:
     or rax, rdx
 
     ret
+
+; r8 - gen (preserved)
+; r9 - occ (preserved)
+rook_moves:
+    vmovdqu ymm7, yword [NOT_1ST_RANK]
+    vpmovzxbq ymm1, dword [ROOK_SHIFTS]
+    jmp kogge_stone
+
+; r8 - gen (preserved)
+; r9 - occ (preserved)
+bishop_moves:
+    vbroadcasti128 ymm7, oword [NOT_1ST_RANK]
+    vpermq ymm5, yword [NOT_A_FILE], 50h
+    vpand ymm7, ymm5, ymm7
+    vpmovzxbq ymm1, dword [BISHOP_SHIFTS]
     
+    ; jmp kogge_stone
+
+; r8 - gen (preserved)
+; r9 - occ (preserved)
+; l_mask - xmm7,
+; shifts - xmm1
+kogge_stone:
+%if AVX512 >= AVX512_SKYLAKEX
+    vpbroadcastq ymm2, r8 ; gen
+    vpbroadcastq ymm4, r9 ; occ
+
+    vmovdqu ymm3, ymm1
+
+    ; ymm6 - prop
+    vpandn ymm6, ymm4, ymm7
+
+    vprolvq ymm5, ymm2, ymm3
+    vpternlogq ymm2, ymm6, ymm5, 0F8h
+
+%rep 2
+    vprolvq ymm5, ymm6, ymm3
+    vpand ymm6, ymm5, ymm6
+    vpaddq ymm3, ymm3, ymm3
+
+    vprolvq ymm5, ymm2, ymm3
+    vpternlogq ymm2, ymm6, ymm5, 0F8h
+%endrep
+
+    vprolvq ymm5, ymm2, ymm1
+    vpand ymm5, ymm5, ymm7
+
+%else
+    vmovq xmm2, r8 ; gen
+    vmovq xmm4, r9, ; occ
+    vpbroadcastq ymm2, xmm2 ; gen
+    vpbroadcastq ymm4, xmm4 ; occ
+
+    ; ymm6 - prop
+    vpandn ymm6, ymm4, ymm7
+
+    ; ymm4 - right rotation
+    vpxor xmm3, xmm3, xmm3
+    vpsubq ymm4, ymm3, ymm1
+
+    ; mask the shifts
+    vpsllq ymm1, ymm1, 64 - 6
+    vpsllq ymm4, ymm4, 64 - 6
+    vpsrlq ymm1, ymm1, 64 - 6
+    vpsrlq ymm4, ymm4, 64 - 6
+
+    vpsllvq ymm3, ymm2, ymm1
+    vpsrlvq ymm5, ymm2, ymm4
+    vpor ymm5, ymm3, ymm5
+    vpand ymm5, ymm6, ymm5
+    vpor ymm2, ymm2, ymm5
+
+%rep 2
+    vpsllvq ymm3, ymm6, ymm1
+    vpsrlvq ymm5, ymm6, ymm4
+    vpor ymm5, ymm3, ymm5
+    vpand ymm6, ymm5, ymm6
+    vpaddq ymm1, ymm1, ymm1
+    vpaddq ymm4, ymm4, ymm4
+
+
+    vpsllvq ymm3, ymm2, ymm1
+    vpsrlvq ymm5, ymm2, ymm4
+    vpor ymm5, ymm3, ymm5
+    vpand ymm5, ymm6, ymm5
+    vpor ymm2, ymm2, ymm5
+%endrep
+    vpsrlq ymm1, ymm1, 2
+    vpsrlq ymm4, ymm4, 2
+    vpsllvq ymm3, ymm2, ymm1
+    vpsrlvq ymm5, ymm2, ymm4
+    vpor ymm5, ymm3, ymm5
+    vpand ymm5, ymm5, ymm7
+
+%endif
+.or:
+    vextracti128 xmm6, ymm5, 1
+    vpor xmm7, xmm5, xmm6
+    vpunpckhqdq xmm1, xmm7, xmm7
+
+    vpor xmm1, xmm7, xmm1
+    vmovq rax, xmm1
+    ret
 
