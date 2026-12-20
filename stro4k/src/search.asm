@@ -1062,6 +1062,18 @@ alpha_beta:
 
     rep movsb ; rsi - new board
 
+    ; r15d - beta
+    imul r15d, dword [rbp + 8], SEE_PRUNE_MARGIN
+    test r15d, r15d
+    js .see_beta_negative
+
+    xor r15d, r15d
+.see_beta_negative:
+
+    ; r14d - alpha
+    lea r14, [r15d - 1]
+
+
     mov edx, r12d
     call board_get_move_pieces
 
@@ -1070,7 +1082,7 @@ alpha_beta:
     bts rdi, rdx
     push rdi
 
-    ; r15d - beta
+    ; r13d - eval
     xor r13d, r13d
     test ecx, ecx
     js .see_no_captured_piece
@@ -1080,13 +1092,14 @@ alpha_beta:
     ; This can't be replaced by cmovns because that always performs the load
     mov r13d, dword [r11 + 4 * rcx]
 .see_no_captured_piece:
-    mov r15d, r13d ; r15d - beta
+    ; not possible to be below alpha/beta
 
-    ; edx - attacking piece square
+    ; rax - attacking piece square
     xchg eax, edi
     xor eax, eax
     bts rax, r12
 
+.see_loop_head:
     ; remove attacking piece
     ; since board_area_attacked_by only takes the xor of white and black to
     ; calculate occ, we can always xor into white occ
@@ -1094,9 +1107,16 @@ alpha_beta:
     xor qword [rsi + Board.side_occ], rax
 
     sub r13d, dword [r11 + 4 * rdi]
-    mov r14d, r13d
 
-.see_loop_head:
+    ; check beta
+    cmp r13d, r15d
+    jge .see_fail_high
+
+    ; update alpha
+    cmp r13d, r14d
+    cmovge r14d, r13d
+
+
     mov rdi, qword [rsp]
     call board_area_attacked_by
     jz .see_fail_high
@@ -1104,6 +1124,7 @@ alpha_beta:
 
     blsi rax, rax
 
+    ; remove defending piece
     xor qword [r10 + 8 * rdi], rax
     xor qword [rsi + Board.side_occ], rax
 
@@ -1127,36 +1148,21 @@ alpha_beta:
     xchg r14d, r15d
 
     blsi rax, rax
-
-    xor qword [r10 + 8 * rdi], rax
-    xor qword [rsi + Board.side_occ], rax
-
-    sub r13d, dword [r11 + 4 * rdi]
-
-    ; check beta
-    cmp r13d, r15d
-    jge .see_fail_high
-
-    ; update alpha
-    cmp r13d, r14d
-    cmovge r14d, r13d
-
     jmp .see_loop_head
-.see_fail_high:
 .see_fail_low:
     pop rax
-    mov edx, r15d
 
     pop r13
     pop r14
     pop r15
 
-    test edx, edx
-    jns .no_see_pruning
+    jmp .main_search_tail
+.see_fail_high:
+    pop rax
 
-    imul eax, dword [rbp + 8], SEE_PRUNE_MARGIN
-    cmp eax, edx
-    jg .main_search_tail
+    pop r13
+    pop r14
+    pop r15
 .no_see_pruning:
 
     ; DEBUG: check that the move is noisy in qsearch
