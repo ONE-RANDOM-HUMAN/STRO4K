@@ -483,8 +483,9 @@ impl<'a> Search<'a> {
             };
 
             if depth <= 7 {
-                let see = self.game.position().see(mov);
-                if see < cmp::min(0, depth * -69) && !pv_node && !is_check {
+                let beta = cmp::min(0, depth * -69);
+                let see = self.game.position().see(mov, beta - 1, beta);
+                if see < beta && !pv_node && !is_check {
                     continue;
                 }
 

@@ -464,7 +464,7 @@ impl Board {
     }
 
     #[must_use]
-    pub fn see(mut self, mov: Move) -> i32 {
+    pub fn see(mut self, mov: Move, mut alpha: i32, mut beta: i32) -> i32 {
         let mut eval = 0;
 
         // Remove the captured piece
@@ -479,11 +479,21 @@ impl Board {
         self.pieces[0][attacking_piece as usize] ^= mov.origin().as_mask();
         self.colors[0] ^= mov.origin().as_mask();
 
-        let mut beta = eval;
+        if eval <= alpha {
+            return alpha;
+        }
+
+        beta = std::cmp::min(beta, eval);
+
         eval -= evaluate::PIECE_VALUES[attacking_piece as usize];
-        let mut alpha = eval;
 
         loop {
+            if eval >= beta {
+                return beta;
+            }
+
+            alpha = std::cmp::max(alpha, eval);
+
             // Get piece opponent captures with
             if let Some((piece, attackers)) = self.area_attacked_by(mov.dest().as_mask()) {
                 let attacker = attackers.isolate_lowest_one();
@@ -516,12 +526,6 @@ impl Board {
             } else {
                 return alpha;
             }
-
-            if eval >= beta {
-                return beta;
-            }
-
-            alpha = std::cmp::max(alpha, eval);
         }
     }
 
