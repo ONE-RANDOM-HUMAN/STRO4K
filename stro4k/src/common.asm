@@ -40,14 +40,13 @@ cpu noevex
 struc Board
     alignb 8
     .pieces:
-    .white_pieces:
+    .side_pieces:
         resq 6
-    .black_pieces:
+    .enemy_pieces:
         resq 6
-    .colors:
-    .white:
+    .side_occ:
         resq 1
-    .black:
+    .enemy_occ:
         resq 1
     .side_to_move:
         resb 1
@@ -217,6 +216,8 @@ SEARCH_RESULT:
     resq 1
 RUNNING_WORKER_THREADS:
     ; the top bit will indicate whether the threads should continue running
+    resd 1
+MOVE_FLIP:
     resd 1
 %else
     extern SEARCH_RESULT

@@ -1,31 +1,23 @@
 section .text
 
-; rdi - buffer (allows the use of stosw)
+; rdi - buffer (allows the use of stosd)
 ; rsi - position
 gen_moves:
     push rbx
     push rbp
 
     ; r9 - occ
-    mov r9, qword [rsi + Board.colors]
-    xor r9, qword [rsi + Board.colors + 8]
+    mov r9, qword [rsi + Board.side_occ]
+    xor r9, qword [rsi + Board.enemy_occ]
 
     ; r10 - side
-    ; r11 - pieces
-    mov r10, qword [rsi + Board.white]
-    mov r11, rsi
-
-    cmp byte [rsi + Board.side_to_move], 0
-    je .white_to_move
-
-    xor r11, 48
-    mov r10, qword [rsi + Board.black]
-.white_to_move:
+    ; rsi - pieces
+    mov r10, qword [rsi + Board.side_occ]
 
     lea rcx, [move_fns + 8]
     mov ebx, 5
 .piece_moves_head:
-    mov r12, qword [r11 + 8 * rbx]
+    mov r12, qword [rsi + 8 * rbx]
 .serialise_end:
 .gen_piece_head:
     blsi r8, r12
@@ -59,19 +51,8 @@ gen_moves:
     jnz .piece_moves_head
 
     ; rax - pawns
-    mov rax, qword [r11]
+    mov rax, qword [rsi]
 
-    ; r8 - enemy
-    mov r8, r9
-    xor r8, r10
-
-    cmp byte [rsi + Board.side_to_move], 0
-    je .gen_white_pawn_start
-
-    bswap r8
-    bswap r9
-    bswap rax
-.gen_white_pawn_start:
     mov rdx, rax
     shl rdx, 8
     andn rdx, r9, rdx
@@ -93,19 +74,9 @@ gen_moves:
     and rdx, qword [NOT_H_FILE]
     push rdx
 
-    xor ecx, ecx
     movzx edx, byte [rsi + Board.ep]
-    cmp byte [rsi + Board.side_to_move], 0
-    je .gen_white_pawn_end
-
-    ; use xors to flip vertically
-    mov ecx, 7070o
-    xor edx, 70o
-.gen_white_pawn_end:
-
-    ; this is fine even after the xor
     cmp edx, 64
-    jge .no_ep
+    je .no_ep
 
     mov rax, qword [rsp]
     bt rax, rdx
@@ -114,7 +85,6 @@ gen_moves:
     mov eax, edx
     shl eax, 6
     lea eax, [rax + rdx + (EN_PASSANT_FLAG << 12) - 7]
-    xor eax, ecx
     stosd
 .no_ep_1:
     mov rax, qword [rsp + 8]
@@ -124,12 +94,12 @@ gen_moves:
     mov eax, edx
     shl eax, 6
     lea eax, [rax + rdx + (EN_PASSANT_FLAG << 12) - 9]
-    xor eax, ecx
     stosd
 .no_ep_2:
 .no_ep:
 
     ; attacks
+    mov r8, qword [rsi + Board.enemy_occ]
     and qword [rsp], r8
     and qword [rsp + 8], r8
 
@@ -147,8 +117,6 @@ gen_moves:
     ; or eax, edx
     add eax, edx
     sub al, bl
-
-    xor eax, ecx
 
     ; capture
     test bl, 1
@@ -183,11 +151,7 @@ gen_moves:
 
     ; castling
     movzx edx, byte [rsi + Board.castling]
-    cmp byte [rsi + Board.side_to_move], 0
-    jz .white_castling
 
-    shr edx, 2
-.white_castling:
     test r9b, 0b0000_1110
     jnz .no_queenside_castling
 
@@ -195,7 +159,6 @@ gen_moves:
     jz .no_queenside_castling
 
     mov eax, (QUEENSIDE_CASTLE_FLAG << 12) | (2 << 6) | 4
-    xor eax, ecx
     stosd
 
 .no_queenside_castling:
@@ -206,7 +169,6 @@ gen_moves:
     jz .no_kingside_castling
 
     mov eax, (KINGSIDE_CASTLE_FLAG << 12) | (6 << 6) | 4
-    xor eax, ecx
     stosd
 
 .no_kingside_castling:

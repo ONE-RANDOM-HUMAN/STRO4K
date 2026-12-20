@@ -8,7 +8,7 @@ use crate::evaluate::{self, MAX_EVAL, MIN_EVAL};
 use crate::game::{Game, GameBuf};
 use crate::movegen::{MoveBuf, gen_moves};
 use crate::moveorder::{self, HistoryTable, KillerTable};
-use crate::position::{Board, Color, Move};
+use crate::position::{Board, Color, Move, SideToMove};
 use crate::tt::{self, Bound, TTData};
 
 const CORR_HIST_ENTRIES: usize = 1 << 16;
@@ -224,8 +224,14 @@ impl<'a> Search<'a> {
             score,
         );
 
+        let mut side_to_move = self.game.position().side_to_move();
         for mov in pv {
-            print!(" {mov}");
+            print!(" {}", mov.to_string(side_to_move));
+
+            side_to_move = match side_to_move {
+                Color::White => Color::Black,
+                Color::Black => Color::White,
+            };
         }
 
         println!();
@@ -285,11 +291,11 @@ impl<'a> Search<'a> {
                 >> CORR_HIST_SCALE_SHIFT;
 
             let white_non_pawn = self.corrhist[self.game.position().side_to_move() as usize]
-                [self.game.position().non_pawn_hash(Color::White) as usize % CORR_HIST_ENTRIES]
+                [self.game.position().non_pawn_hash(SideToMove::Side) as usize % CORR_HIST_ENTRIES]
                 >> CORR_HIST_SCALE_SHIFT;
 
             let black_non_pawn = self.corrhist[self.game.position().side_to_move() as usize]
-                [self.game.position().non_pawn_hash(Color::Black) as usize % CORR_HIST_ENTRIES]
+                [self.game.position().non_pawn_hash(SideToMove::Other) as usize % CORR_HIST_ENTRIES]
                 >> CORR_HIST_SCALE_SHIFT;
 
             let minor_piece = self.corrhist[self.game.position().side_to_move() as usize]
@@ -507,7 +513,8 @@ impl<'a> Search<'a> {
                 continue;
             }
 
-            // Set conthist
+            // Set conthist to a side-to-move relative index. Then index at odd ply offsets needs to
+            // be flipped.
             self.conthist_stack[ply + 2] = self.game.position().move_index() as usize
                 * 2
                 * std::mem::size_of::<HistoryTable>();
@@ -635,12 +642,12 @@ impl<'a> Search<'a> {
                     - ((*entry * (weight - CORR_HIST_SCALE)) >> CORR_HIST_SCALE_SHIFT);
 
                 let entry = &mut corrhist
-                    [self.game.position().non_pawn_hash(Color::White) as usize % CORR_HIST_ENTRIES];
+                    [self.game.position().non_pawn_hash(SideToMove::Side) as usize % CORR_HIST_ENTRIES];
                 *entry = diff * weight
                     - ((*entry * (weight - CORR_HIST_SCALE)) >> CORR_HIST_SCALE_SHIFT);
 
                 let entry = &mut corrhist
-                    [self.game.position().non_pawn_hash(Color::Black) as usize % CORR_HIST_ENTRIES];
+                    [self.game.position().non_pawn_hash(SideToMove::Other) as usize % CORR_HIST_ENTRIES];
                 *entry = diff * weight
                     - ((*entry * (weight - CORR_HIST_SCALE)) >> CORR_HIST_SCALE_SHIFT);
 
@@ -809,8 +816,8 @@ impl<'a> Search<'a> {
 
     unsafe fn make_move_str(&mut self, mov: &str) -> bool {
         let mut buffer = MoveBuf::uninit();
-        let moves = gen_moves(self.game().position(), &mut buffer);
-        let Some(mov) = moves.iter().map(|x| x.mov).find(|x| x.to_string() == mov) else {
+        let moves = gen_moves(self.game.position(), &mut buffer);
+        let Some(mov) = moves.iter().map(|x| x.mov).find(|x| x.to_string(self.game.position().side_to_move()) == mov) else {
             return false;
         };
 

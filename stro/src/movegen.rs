@@ -1,5 +1,5 @@
 use crate::consts::{A_FILE, AB_FILE, ALL, H_FILE};
-use crate::position::{Bitboard, Board, Color, Move, MoveFlags, MovePlus, Square};
+use crate::position::{Bitboard, Board, Move, MoveFlags, MovePlus, Square};
 
 pub type MoveFn = fn(Bitboard, Bitboard) -> Bitboard;
 pub type MoveBuf = std::mem::MaybeUninit<[MovePlus; 256]>;
@@ -9,9 +9,9 @@ pub fn gen_moves<'a>(position: &Board, buf: &'a mut MoveBuf) -> &'a mut [MovePlu
     let mut ptr = start;
 
     {
-        let pieces = position.pieces()[position.side_to_move() as usize];
+        let pieces = position.pieces()[0];
         let occ = position.white() | position.black();
-        let side = position.colors()[position.side_to_move() as usize];
+        let side = position.colors()[0];
 
         // generate all non pawn, non castling moves
 
@@ -30,7 +30,6 @@ pub fn gen_moves<'a>(position: &Board, buf: &'a mut MoveBuf) -> &'a mut [MovePlu
         while i != 0 {
             // SAFETY: There is sufficient memory in `buf` to store the moves
             ptr = unsafe { gen_piece(ptr, pieces[i], occ, side, movements[i - 1]) };
-
             i -= 1;
         }
 
@@ -113,18 +112,11 @@ pub(super) unsafe fn gen_pawn(
     occ: Bitboard,
     enemy: Bitboard,
 ) -> *mut MovePlus {
-    let consts: [i8; 4] = if position.side_to_move() == Color::White {
-        [8, 16, 9, 7]
-    } else {
-        [-8, 40, -7, -9]
-    };
 
-    let single_pushes = pawns.rotate_left(consts[0] as u32 & 63) & !occ;
-    let double_pushes =
-        (single_pushes & 0xFF << consts[1]).rotate_left(consts[0] as u32 & 63) & !occ;
-
-    let kingside_attacks = pawns.rotate_left(consts[2] as u32 & 63) & !A_FILE;
-    let queenside_attacks = pawns.rotate_left(consts[3] as u32 & 63) & !H_FILE;
+    let single_pushes = (pawns << 8) & !occ;
+    let double_pushes = ((single_pushes & 0x00FF_0000) << 8) & !occ;
+    let kingside_attacks = (pawns << 9) & !A_FILE;
+    let queenside_attacks = (pawns << 7) & !H_FILE;
 
     if let Some(target) = position.ep() {
         if target.intersects(queenside_attacks) {
@@ -132,7 +124,7 @@ pub(super) unsafe fn gen_pawn(
             unsafe {
                 ptr.write(
                     Move::new(
-                        target.offset(-consts[3]).unwrap(),
+                        target.offset(-7).unwrap(),
                         target,
                         MoveFlags::EN_PASSANT,
                     )
@@ -147,7 +139,7 @@ pub(super) unsafe fn gen_pawn(
             unsafe {
                 ptr.write(
                     Move::new(
-                        target.offset(-consts[2]).unwrap(),
+                        target.offset(-9).unwrap(),
                         target,
                         MoveFlags::EN_PASSANT,
                     )
@@ -164,30 +156,26 @@ pub(super) unsafe fn gen_pawn(
         ptr = pawn_serialise(
             ptr,
             queenside_attacks & enemy,
-            consts[3],
+            7,
             MoveFlags::CAPTURE,
-            position.side_to_move() == Color::Black,
         );
         ptr = pawn_serialise(
             ptr,
             kingside_attacks & enemy,
-            consts[2],
+            9,
             MoveFlags::CAPTURE,
-            position.side_to_move() == Color::Black,
         );
         ptr = pawn_serialise(
             ptr,
             double_pushes,
-            2 * consts[0],
+            16,
             MoveFlags::DOUBLE_PAWN_PUSH,
-            position.side_to_move() == Color::Black,
         );
         ptr = pawn_serialise(
             ptr,
             single_pushes,
-            consts[0],
+            8,
             MoveFlags::NONE,
-            position.side_to_move() == Color::Black,
         );
     }
 
@@ -201,20 +189,14 @@ pub(super) unsafe fn gen_castle(
     position: &Board,
     occ: Bitboard,
 ) -> *mut MovePlus {
-    let (castle, occ, origin) = if position.side_to_move() == Color::White {
-        (position.castling(), occ, Square::E1)
-    } else {
-        (position.castling() >> 2, occ >> 56, Square::E8)
-    };
-
     // queenside castle
-    if castle & 0b1 != 0 && occ & 0b0000_1110 == 0 {
+    if position.castling() & 0b1 != 0 && occ & 0b0000_1110 == 0 {
         // SAFETY: The ptr is valid by the safety requirements of the function
         unsafe {
             ptr.write(
                 Move::new(
-                    origin,
-                    origin.offset(-2).unwrap(),
+                    Square::E1,
+                    Square::C1,
                     MoveFlags::QUEENSIDE_CASTLE,
                 )
                 .into(),
@@ -223,13 +205,13 @@ pub(super) unsafe fn gen_castle(
         }
     }
 
-    if castle & 0b10 != 0 && occ & 0b0110_0000 == 0 {
+    if position.castling() & 0b10 != 0 && occ & 0b0110_0000 == 0 {
         // SAFETY: The ptr is valid by the safety requirements of the function
         unsafe {
             ptr.write(
                 Move::new(
-                    origin,
-                    origin.offset(2).unwrap(),
+                    Square::E1,
+                    Square::G1,
                     MoveFlags::KINGSIDE_CASTLE,
                 )
                 .into(),
@@ -282,19 +264,9 @@ pub(super) unsafe fn pawn_serialise(
     mut squares: Bitboard,
     offset: i8,
     flags: MoveFlags,
-    flip: bool,
 ) -> *mut MovePlus {
-    if flip {
-        squares = squares.swap_bytes();
-    }
-
     while squares != 0 {
-        let index = if flip {
-            squares.trailing_zeros() as u8 ^ 0b111000
-        } else {
-            squares.trailing_zeros() as u8
-        };
-
+        let index = squares.trailing_zeros() as u8;
         let dest = Square::from_index(index).unwrap();
         let origin = dest.offset(-offset).unwrap();
 

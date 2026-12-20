@@ -173,10 +173,10 @@ root_search:
     jna .iterative_deepening_head
 .end_search: 
 
+    lea rbx, [SEARCH_RESULT]
     shl r15, 32
     ; or r15, r14
     add r15, r14
-    lea rbx, [SEARCH_RESULT]
     mov rax, qword [rbx]
 .search_result_head:
     cmp eax, r15d
@@ -471,7 +471,7 @@ alpha_beta:
 
     ; pawn hash
     vmovq xmm0, qword [rsi]
-    vpinsrq xmm0, qword [rsi + Board.black_pieces], 1
+    vpinsrq xmm0, qword [rsi + Board.enemy_pieces], 1
 
     vaesenc xmm0, xmm0, xmm0
     vaesenc xmm0, xmm0, xmm0
@@ -828,27 +828,19 @@ alpha_beta:
 
     ; order the noisy moves
 
-    ; r8 - pieces
-    mov r8, qword [rbx]
-    cmp byte [r8 + Board.side_to_move], 0
-    je .order_noisy_white_move
-
-    xor r8, 48
-
-.order_noisy_white_move:
+    mov rsi, qword [rbx]
 
     ; sort the moves by flags and mvvlva
 
     ; noisy move ordering assumes the existance of at least
     ; one move to order
-    mov esi, dword [rbp - 128 + ABLocals.ordered_moves]
-    cmp esi, r14d
+    mov r8d, dword [rbp - 128 + ABLocals.ordered_moves]
+    cmp r8d, r14d
     jae .order_noisy_no_moves
 
-    ; edi - loop counter
 .order_noisy_score_head:
     ; edx - move
-    movzx edx, word [rsp + 4 * rsi + MovePlus.move]
+    movzx edx, word [rsp + 4 * r8 + MovePlus.move]
 
     ; if move > CAPTURE_FLAG, then it is a capture or promo
     cmp dh, CAPTURE_FLAG << 4
@@ -869,10 +861,10 @@ alpha_beta:
 .order_noisy_non_capture:
     shr edx, 12
     mov ah, dl
-    mov word [rsp + 4 * rsi + MovePlus.score], ax
+    mov word [rsp + 4 * r8 + MovePlus.score], ax
 
-    inc esi
-    cmp esi, r14d
+    inc r8d
+    cmp r8d, r14d
     jb .order_noisy_score_head
 .order_noisy_no_moves:
     ; ecx - static eval
@@ -1063,11 +1055,13 @@ alpha_beta:
     push r13 ; eval
     lea r11, [PIECE_VALUES]
 
-    ; make null move
-    xor edx, edx
-    call game_make_move
+    ; Copy board
+    mov ecx, Board_size
+    mov rsi, qword [rbx] ; rsi old board
+    lea rdi, [rsi + rcx]
 
-    ; r8 - pieces
+    rep movsb ; rsi - new board
+
     mov edx, r12d
     call board_get_move_pieces
 
@@ -1096,15 +1090,13 @@ alpha_beta:
     ; remove attacking piece
     ; since board_area_attacked_by only takes the xor of white and black to
     ; calculate occ, we can always xor into white occ
-    xor qword [r8 + 8 * rdi], rax
-    xor qword [rsi + Board.colors], rax
+    xor qword [rsi + 8 * rdi], rax
+    xor qword [rsi + Board.side_occ], rax
 
     sub r13d, dword [r11 + 4 * rdi]
     mov r14d, r13d
 
 .see_loop_head:
-    xor byte [rsi + Board.side_to_move], 1
-
     mov rdi, qword [rsp]
     call board_area_attacked_by
     jz .see_fail_high
@@ -1113,7 +1105,7 @@ alpha_beta:
     blsi rax, rax
 
     xor qword [r10 + 8 * rdi], rax
-    xor qword [rsi + Board.colors], rax
+    xor qword [rsi + Board.side_occ], rax
 
     add r13d, dword [r11 + 4 * rdi]
 
@@ -1125,19 +1117,19 @@ alpha_beta:
     cmp r13d, r14d
     cmovle r14d, r13d
 
-
-
-    xor byte [rsi + Board.side_to_move], 1
-
     mov rdi, qword [rsp]
-    call board_area_attacked_by
+
+    mov cl, -9
+    mov r10, rsi
+    call board_area_attacked_by.custom_consts
+
     jz .see_fail_low
     xchg r14d, r15d
 
     blsi rax, rax
 
     xor qword [r10 + 8 * rdi], rax
-    xor qword [rsi + Board.colors], rax
+    xor qword [rsi + Board.side_occ], rax
 
     sub r13d, dword [r11 + 4 * rdi]
 
@@ -1158,7 +1150,6 @@ alpha_beta:
     pop r13
     pop r14
     pop r15
-    add qword [rbx], -128
 
     test edx, edx
     jns .no_see_pruning
@@ -1339,8 +1330,6 @@ alpha_beta:
     mov r10, r8
     add r10, qword [r13 + Search.conthist_stack - Search.ply_data + 8]
 
-    ; xor edx, edx
-    ;
     ; beta cutoff for history
     ; eax - depth
     mov eax, dword [rbp + 8]

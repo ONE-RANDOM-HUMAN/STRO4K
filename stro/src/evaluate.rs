@@ -1,6 +1,6 @@
 use crate::consts;
 use crate::movegen::{MoveFn, bishop_moves, knight_moves, queen_moves, rook_moves};
-use crate::position::{Bitboard, Board, Color};
+use crate::position::{Bitboard, Board, SideToMove};
 
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -326,11 +326,7 @@ fn resolve(board: &Board, eval: Eval) -> i32 {
         score /= 4;
     }
 
-    if board.side_to_move() == Color::White {
-        score
-    } else {
-        -score
-    }
+    score
 }
 
 /// Rank and File psts
@@ -389,7 +385,7 @@ fn side_pawn_structure(
     enemy_pawns: Bitboard,
     enemy_attacks: Bitboard,
     enemy_pieces: Bitboard,
-    side_to_move: Color,
+    side_to_move: SideToMove,
 ) -> Eval {
     let mut eval = Eval(0, 0);
     let mut remaining_pawns = side_pawns;
@@ -398,7 +394,7 @@ fn side_pawn_structure(
 
         let file = index % 8;
         let file_mask = consts::A_FILE << (index % 8);
-        let front_mask = if side_to_move == Color::White {
+        let front_mask = if side_to_move == SideToMove::Side {
             consts::A_FILE << (index + 8)
         } else {
             file_mask ^ (consts::A_FILE << index)
@@ -407,7 +403,7 @@ fn side_pawn_structure(
         if front_mask & side_pawns != 0 {
             eval.accum(DOUBLED_PAWN_EVAL[file as usize], 1);
         } else if (front_mask | (1 << index)) & (enemy_attacks | enemy_pawns) == 0 {
-            let (stop, rank_index) = if side_to_move == Color::White {
+            let (stop, rank_index) = if side_to_move == SideToMove::Side {
                 (index + 8, index / 8 - 1)
             } else {
                 (index - 8, 6 - index / 8)
@@ -431,30 +427,30 @@ fn side_pawn_structure(
     eval
 }
 
-fn pawn_structure(white_pawns: Bitboard, black_pawns: Bitboard, colors: &[Bitboard; 2]) -> Eval {
+fn pawn_structure(side_pawns: Bitboard, enemy_pawns: Bitboard, colors: &[Bitboard; 2]) -> Eval {
     let mut eval = Eval(0, 0);
     let white_attacks =
-        ((white_pawns << 9) & !consts::A_FILE) | ((white_pawns & !consts::A_FILE) << 7);
+        ((side_pawns << 9) & !consts::A_FILE) | ((side_pawns & !consts::A_FILE) << 7);
     let black_attacks =
-        ((black_pawns >> 7) & !consts::A_FILE) | ((black_pawns & !consts::A_FILE) >> 9);
+        ((enemy_pawns >> 7) & !consts::A_FILE) | ((enemy_pawns & !consts::A_FILE) >> 9);
 
     eval.accum(
         side_pawn_structure(
-            white_pawns,
-            black_pawns,
+            side_pawns,
+            enemy_pawns,
             black_attacks,
             colors[1],
-            Color::White,
+            SideToMove::Side,
         ),
         1,
     );
     eval.accum(
         side_pawn_structure(
-            black_pawns,
-            white_pawns,
+            enemy_pawns,
+            side_pawns,
             white_attacks,
             colors[0],
-            Color::Black,
+            SideToMove::Other,
         ),
         -1,
     );
@@ -544,11 +540,7 @@ fn pawn_piece(pieces: &[[Bitboard; 6]; 2]) -> Eval {
 }
 
 pub fn evaluate(board: &Board) -> i32 {
-    let mut eval = if board.side_to_move() == Color::White {
-        TEMPO
-    } else {
-        Eval(0, 0).accum_to(TEMPO, -1)
-    };
+    let mut eval = TEMPO;
 
     // material
     #[allow(clippy::needless_range_loop)]
