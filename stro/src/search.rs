@@ -385,7 +385,7 @@ impl<'a> Search<'a> {
             }
 
             // Null move pruning
-            if depth >= 3 {
+            if depth >= 3 && self.game.position().pieces()[0][0].count_ones() > 1 {
                 // Round towards -inf is fine
                 let r = (818 + depth * 49 + 2 * (static_eval - beta) - 56 * improving as i32) >> 8;
 

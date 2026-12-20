@@ -790,6 +790,15 @@ alpha_beta:
     cmp ecx, 3
     jnge .no_null_move
 
+    ; check pawns
+    mov rsi, qword [rbx]
+    ; blsr rdi, qword [rsi]
+    ; jz .no_null_move
+
+    popcnt rdi, qword [rsi]
+    cmp edi, 1
+    jle .no_null_move
+
     ; null move pruning
     xor edx, edx
     call game_make_move ; preserves eax
