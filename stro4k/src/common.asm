@@ -6,8 +6,7 @@ AVX512_FULL equ 2
 %define AVX512 AVX512_NONE
 %endif
 
-%if %isdef(EXPORT_SYSV) || AVX512 < AVX512_SKYLAKEX
-; without AVX-512, some jumps are too big with absolute addressing
+%ifdef EXPORT_SYSV
 default rel
 %else
 default abs

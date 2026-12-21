@@ -1,4 +1,3 @@
-default rel
 section .text
 
 ; rdx - move

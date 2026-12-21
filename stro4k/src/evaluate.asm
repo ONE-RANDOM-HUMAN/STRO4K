@@ -286,13 +286,12 @@ evaluate:
 
 .side_eval_head:
     ; bishop pair
-    mov rbx, LIGHT_SQUARES
-    mov rax, qword [r10 + 16]
-    test rax, rbx
+    mov rax, LIGHT_SQUARES
+    test rax, qword [r10 + 16]
     jz .no_bishop_pair
-    ; neg rbx
-    ; test rax, rbx
-    andn rax, rbx, rax
+
+    not rax
+    test rax, qword [r10 + 16]
     jz .no_bishop_pair
 
     vpaddw xmm0, xmm0, oword [rbp + BISHOP_PAIR_EVAL - EVAL_WEIGHTS]
@@ -368,7 +367,6 @@ evaluate:
     vpaddw xmm0, xmm0, oword [rbp + MATERIAL_EVAL - EVAL_WEIGHTS + 4 * rcx]
 
     ; pawn defended
-    ; bt r13, rbx
     test r13, r8
     jz .not_pawn_defended
 
@@ -377,7 +375,6 @@ evaluate:
 .not_pawn_defended:
 
     ; pawn attacked
-    ; bt r14, rbx
     test r14, r8
     jz .not_pawn_attacked
 
