@@ -617,14 +617,13 @@ alpha_beta:
     mov rdx, rdi
 
 %ifndef EXPORT_SYSV
-    lea r15, [TT_MEM]
     and rdi, qword [TT_MASK]
+    mov rax, qword [TT_MEM + rdi * 8]
 %else
     and rdi, qword [TT_MASK]
     mov r15, qword [TT_PTR]
-%endif
-
     mov rax, qword [r15 + rdi * 8]
+%endif
 
     ; this check is not needed because even if the hashes match,
     ; the zero move is not valid
@@ -1504,13 +1503,6 @@ alpha_beta:
 
     ; load tt pointer and index
 
-%ifndef EXPORT_SYSV
-    lea r15, [TT_MEM]
-    and rdi, qword [TT_MASK]
-%else
-    mov r15, qword [TT_PTR]
-    and rdi, qword [TT_MASK]
-%endif
     or si, word [r13 + PlyData.best_move] ; store move
 
     ; store eval
@@ -1531,7 +1523,14 @@ alpha_beta:
     or rsi, rcx
 
     ; store entry into tt
+%ifndef EXPORT_SYSV
+    and rdi, qword [TT_MASK]
+    mov qword [TT_MEM + rdi * 8], rsi
+%else
+    mov r15, qword [TT_PTR]
+    and rdi, qword [TT_MASK]
     mov qword [r15 + 8 * rdi], rsi
+%endif
 .no_store_tt_no_corrhist:
 .end:
     leave

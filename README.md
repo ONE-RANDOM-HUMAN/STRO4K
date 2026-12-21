@@ -46,7 +46,7 @@ cargo build --release --no-default-features
 
 ## Current size
 ```
-4098 bytes
+4094 bytes
 ```
 ## Features
 * PV output in STRO
