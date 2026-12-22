@@ -99,6 +99,15 @@ pub unsafe fn dealloc() {
     }
 }
 
+pub fn prefetch(hash: u64) {
+    unsafe {
+        let index = (hash % TT_LEN) as usize;
+        let ptr = TT_PTR.add(index);
+
+        std::arch::x86_64::_mm_prefetch(ptr.cast(), std::arch::x86_64::_MM_HINT_T0);
+    };
+}
+
 pub fn load(hash: u64) -> Option<TTData> {
     let data = unsafe {
         let index = (hash % TT_LEN) as usize;
