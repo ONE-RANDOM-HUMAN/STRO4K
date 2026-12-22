@@ -387,7 +387,7 @@ alpha_beta:
     mov r15, qword [TT_PTR]
     lea r15, [r15 + rdi * 8]
 %endif
-    prefetcht0 [r15]
+    prefetcht1 [r15]
 
     ; rdi - position to search
     mov rdi, rsi
