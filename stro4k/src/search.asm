@@ -459,7 +459,7 @@ alpha_beta:
     lea r15, [r15 + rdi * 8]
 %endif
     ; push rdi
-    prefetcht0 [r15]
+    prefetcht1 [r15]
 
     ; get the static evaluation
 
