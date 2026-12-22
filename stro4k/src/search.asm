@@ -365,6 +365,30 @@ alpha_beta:
     cmp byte [rsi + Board.fifty_moves], 100
     jge .fifty_move_draw
 
+
+    ; hash the position
+    vmovdqu xmm0, oword [rsi + Board.first_unhashed - 16]
+
+    mov ecx, 12
+.hash_loop_head:
+    vaesenc xmm0, xmm0, oword [rsi + Board.pieces + 8 * rcx]
+    dec ecx
+    jns .hash_loop_head
+
+    vmovq rdi, xmm0
+    mov qword [rbp - 128 + ABLocals.hash], rdi
+
+    ; prefetch tt
+    and rdi, qword [TT_MASK]
+
+%ifndef EXPORT_SYSV
+    lea r15, [TT_MEM + rdi * 8]
+%else
+    mov r15, qword [TT_PTR]
+    lea r15, [r15 + rdi * 8]
+%endif
+    prefetcht0 [r15]
+
     ; rdi - position to search
     mov rdi, rsi
 
@@ -435,33 +459,8 @@ alpha_beta:
     jmp root_search.end_search
 .no_stop_search:
 
-    mov rsi, qword [rbx]
-
-    ; hash the position
-    vmovdqu xmm0, oword [rsi + Board.first_unhashed - 16]
-
-    mov ecx, 12
-.hash_loop_head:
-    vaesenc xmm0, xmm0, oword [rsi + Board.pieces + 8 * rcx]
-    dec ecx
-    jns .hash_loop_head
-
-    vmovq rdi, xmm0
-    mov qword [rbp - 128 + ABLocals.hash], rdi
-
-    ; prefetch tt
-    and rdi, qword [TT_MASK]
-
-%ifndef EXPORT_SYSV
-    lea r15, [TT_MEM + rdi * 8]
-%else
-    mov r15, qword [TT_PTR]
-    lea r15, [r15 + rdi * 8]
-%endif
-    ; push rdi
-    prefetcht0 [r15]
-
     ; get the static evaluation
+    mov rsi, qword [rbx]
 
     ; evaluate
     call evaluate

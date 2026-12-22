@@ -256,6 +256,10 @@ impl<'a> Search<'a> {
             return Some(0);
         }
 
+        // Prefetch hash
+        let hash = self.game.position().hash();
+        tt::prefetch(hash);
+
         // Check for repetition
         if self.game.is_repetition() {
             return Some(0);
@@ -273,10 +277,6 @@ impl<'a> Search<'a> {
 
         let mut ordered_moves = 0;
         let pv_node = beta - alpha != 1;
-
-        // Prefetch hash
-        let hash = self.game.position().hash();
-        tt::prefetch(hash);
 
         let mut static_eval = {
             let hist_index = self.game.position().side_to_move() as usize;
