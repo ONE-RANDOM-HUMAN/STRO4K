@@ -43,6 +43,7 @@ root_search_sysv:
     mov r10d, esi
     mov r11d, edx
     call root_search
+    sfence
 
     pop rbx
     pop qword [rbx]
@@ -152,6 +153,7 @@ root_search:
     push rbp
     mov rbp, rsp
     and rsp, -16
+    sfence
     call search_print_info_sysv
     leave
     pop r10
@@ -1531,11 +1533,11 @@ alpha_beta:
     ; store entry into tt
 %ifndef EXPORT_SYSV
     and rdi, qword [TT_MASK]
-    mov qword [TT_MEM + rdi * 8], rsi
+    movnti qword [TT_MEM + rdi * 8], rsi
 %else
     mov r15, qword [TT_PTR]
     and rdi, qword [TT_MASK]
-    mov qword [r15 + 8 * rdi], rsi
+    movnti qword [r15 + 8 * rdi], rsi
 %endif
 .no_store_tt_no_corrhist:
 .end:
