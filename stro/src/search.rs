@@ -618,6 +618,8 @@ impl<'a> Search<'a> {
             let static_eval = self.ply[ply + 2].static_eval as i32;
             self.ply[ply].best_move = best_move;
 
+            tt::prefetch_write(hash);
+
             if !is_check
                 && depth > 0
                 && !mov.flags().is_noisy()

@@ -1424,6 +1424,19 @@ alpha_beta:
     test edx, edx
     jz .no_store_tt_no_corrhist
 
+    ; prefetch tt
+    mov rdi, qword [rbp - 128 + ABLocals.hash]
+    and rdi, qword [TT_MASK]
+
+%ifndef EXPORT_SYSV
+    lea r15, [TT_MEM + rdi * 8]
+%else
+    mov r15, qword [TT_PTR]
+    lea r15, [r15 + rdi * 8]
+%endif
+
+    prefetchw [r15]
+
     ; store best move
     mov word [r13 + PlyData.best_move], dx
 
@@ -1502,19 +1515,18 @@ alpha_beta:
     ; upper 16 bits of hash
     ; mov esi, 48
     ; bzhi rsi, rdi, rsi
-    ; xor rsi, rdi
-    mov rsi, rdi
-    shr rsi, 48
-    shl rsi, 48
+    ; xor rdi, rsi
+    shr rdi, 48
+    shl rdi, 48
 
     ; load tt pointer and index
 
-    or si, word [r13 + PlyData.best_move] ; store move
+    or di, word [r13 + PlyData.best_move] ; store move
 
     ; store eval
-    mov edx, eax
-    shl edx, 16
-    or rsi, rdx
+    mov ecx, eax
+    shl ecx, 16
+    or rdi, rcx
 
     ; depth
     xor edx, edx
@@ -1526,17 +1538,10 @@ alpha_beta:
     or cl, byte [rbp - 128 + ABLocals.bound]
     shl ecx, 16
     shl rcx, 16
-    or rsi, rcx
+    or rdi, rcx
 
     ; store entry into tt
-%ifndef EXPORT_SYSV
-    and rdi, qword [TT_MASK]
-    mov qword [TT_MEM + rdi * 8], rsi
-%else
-    mov r15, qword [TT_PTR]
-    and rdi, qword [TT_MASK]
-    mov qword [r15 + 8 * rdi], rsi
-%endif
+    mov qword [r15], rdi
 .no_store_tt_no_corrhist:
 .end:
     leave
